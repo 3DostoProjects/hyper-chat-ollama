@@ -1,0 +1,2613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- HyperChat Ollama: chat e painel | Dostoiewsky Carvalho | DostoLab Tecnologia LTDA | https://dostolab.com.br | Licença: veja o arquivo LICENSE -->
+<title>HyperChat · Painel</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305070d'/%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%2360a5fa'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4' fill='url(%23g)'/%3E%3C/svg%3E">
+<!-- Bibliotecas locais (pasta vendor/ no SSD) → funciona 100% offline -->
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script src="vendor/katex/katex.min.js"></script>
+<link rel="stylesheet" href="vendor/hljs/github-dark-dimmed.min.css">
+<script src="vendor/hljs/highlight.min.js"></script>
+<style>
+  /* ══ DESIGN TOKENS ══════════════════════════════ */
+  :root {
+    --bg:          #05070d;
+    --surface:     rgba(13, 18, 28, 0.72);
+    --panel:       rgba(20, 28, 42, 0.55);
+    --panel-solid: #101826;
+    --border:      rgba(148, 163, 184, 0.14);
+    --border-hi:   rgba(148, 163, 184, 0.28);
+    --text:        #e6edf6;
+    --muted:       #7c8ba1;
+    --faint:       #45536b;
+    --red:         #f87171;
+    --green:       #4ade80;
+    --r:           14px;
+    --amber:       #fbbf24;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+
+    /* tema LFM (padrão): liquid cyan → blue */
+    --ac1:     #22d3ee;
+    --ac2:     #60a5fa;
+    --ac1-rgb: 34, 211, 238;
+    --ac2-rgb: 96, 165, 250;
+    --think:       #93c5fd;
+    --think-rgb:   59, 130, 246;
+  }
+  body[data-theme="gemma"] {
+    --ac1:     #a78bfa;
+    --ac2:     #f472b6;
+    --ac1-rgb: 167, 139, 250;
+    --ac2-rgb: 244, 114, 182;
+    --think:       #c4b5fd;
+    --think-rgb:   139, 92, 246;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ══ AURORA BACKGROUND ══════════════════════════ */
+  #bg-fx { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .blob {
+    position: absolute;
+    width: 55vw; height: 55vw;
+    border-radius: 50%;
+    filter: blur(110px);
+    opacity: .16;
+    will-change: transform;
+    transition: background 1.2s ease;
+  }
+  .blob.b1 { background: radial-gradient(circle, rgba(var(--ac1-rgb), .9), transparent 65%); top: -22vw; left: -12vw; animation: drift1 26s ease-in-out infinite alternate; }
+  .blob.b2 { background: radial-gradient(circle, rgba(var(--ac2-rgb), .8), transparent 65%); bottom: -25vw; right: -10vw; animation: drift2 32s ease-in-out infinite alternate; }
+  .blob.b3 { background: radial-gradient(circle, rgba(var(--think-rgb), .55), transparent 65%); top: 30%; left: 38%; width: 36vw; height: 36vw; animation: drift3 40s ease-in-out infinite alternate; }
+  @keyframes drift1 { from { transform: translate(0,0) scale(1); }    to { transform: translate(9vw, 7vh) scale(1.18); } }
+  @keyframes drift2 { from { transform: translate(0,0) scale(1.1); }  to { transform: translate(-8vw, -9vh) scale(.92); } }
+  @keyframes drift3 { from { transform: translate(0,0) rotate(0); }   to { transform: translate(-6vw, 8vh) rotate(40deg); } }
+  #bg-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(148,163,184,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 75%);
+            mask-image: radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 75%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+
+  /* ══ SCROLLBAR ══════════════════════════════════ */
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(var(--ac1-rgb), .18); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(var(--ac1-rgb), .38); border: 2px solid transparent; background-clip: content-box; }
+
+  /* ══ SIDEBAR ════════════════════════════════════ */
+  #sidebar {
+    width: 290px; min-width: 290px;
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(1.3);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transition: width .3s cubic-bezier(.4,0,.2,1), min-width .3s cubic-bezier(.4,0,.2,1);
+    overflow: hidden;
+    z-index: 2;
+  }
+  #sidebar.collapsed { width: 0; min-width: 0; }
+
+  .sidebar-header { padding: 20px 18px 14px; border-bottom: 1px solid var(--border); }
+  .logo { display: flex; align-items: center; gap: 11px; margin-bottom: 8px; }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--ac1), var(--ac2), var(--ac1));
+    background-size: 250% 250%;
+    animation: gradShift 7s ease infinite;
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 0 22px rgba(var(--ac1-rgb), .35), inset 0 1px 0 rgba(255,255,255,.25);
+    flex-shrink: 0;
+    transition: transform .3s;
+  }
+  .logo:hover .logo-icon { transform: rotate(-8deg) scale(1.06); }
+  @keyframes gradShift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .logo-name {
+    font-size: 16.5px; font-weight: 800; letter-spacing: .3px;
+    background: linear-gradient(90deg, var(--text), var(--ac1), var(--ac2), var(--text));
+    background-size: 280% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: textSheen 9s linear infinite;
+  }
+  @keyframes textSheen { from { background-position: 280% 0; } to { background-position: 0 0; } }
+  .logo-model { font-size: 11px; color: var(--muted); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(var(--ac1-rgb), .08);
+    border: 1px solid rgba(var(--ac1-rgb), .25);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
+    color: var(--ac1);
+    transition: background .6s, border-color .6s, color .6s;
+  }
+  .badge-dot { width: 6px; height: 6px; background: var(--ac1); border-radius: 50%; animation: pulse 2.2s infinite; box-shadow: 0 0 7px var(--ac1); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+
+  /* model selector */
+  .model-wrap { padding: 14px 18px 0; }
+  .model-select {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 32px 9px 12px;
+    font-size: 13px; font-family: inherit; font-weight: 500;
+    cursor: pointer; outline: none;
+    transition: border-color .25s, box-shadow .25s;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237c8ba1' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+  }
+  .model-select:hover { border-color: var(--border-hi); }
+  .model-select:focus { border-color: var(--ac1); box-shadow: 0 0 0 3px rgba(var(--ac1-rgb), .15); }
+  .model-select option { background: var(--panel-solid); }
+
+  .sidebar-section { padding: 16px 18px 0; }
+  .section-label {
+    font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase;
+    color: var(--faint); font-weight: 700; margin-bottom: 10px;
+  }
+
+  .control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+  .control-label { font-size: 12.5px; color: #9fb0c8; }
+  .control-value {
+    font-size: 12px; font-weight: 700; font-family: var(--mono);
+    color: var(--ac1);
+    background: rgba(var(--ac1-rgb), .08);
+    border-radius: 6px; padding: 1px 7px;
+    transition: color .6s, background .6s;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 4px;
+    background: linear-gradient(90deg, rgba(var(--ac1-rgb), .5), rgba(var(--ac2-rgb), .5));
+    border-radius: 2px; outline: none; margin-bottom: 16px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px; height: 15px;
+    background: linear-gradient(135deg, var(--ac1), var(--ac2));
+    border: 2px solid #0b1220;
+    border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 10px rgba(var(--ac1-rgb), .6);
+    transition: transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+
+  .preset-row { display: flex; gap: 6px; margin-bottom: 14px; }
+  .preset-chip {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 0;
+    font-size: 11px; font-weight: 600; font-family: inherit;
+    cursor: pointer;
+    transition: border-color .2s, color .2s, transform .15s;
+  }
+  .preset-chip:hover { border-color: var(--ac1); color: var(--ac1); transform: translateY(-1px); }
+  .preset-chip:active { transform: scale(.96); }
+  .adv-toggle {
+    background: none; border: none;
+    color: var(--faint);
+    font-size: 10px; font-weight: 700; font-family: inherit;
+    letter-spacing: 1.4px; text-transform: uppercase;
+    cursor: pointer; padding: 0 0 10px;
+    display: flex; align-items: center; gap: 6px;
+    transition: color .2s;
+  }
+  .adv-toggle:hover { color: var(--ac1); }
+  #adv-arrow { display: inline-block; transition: transform .25s; }
+  #adv-arrow.open { transform: rotate(90deg); }
+
+  .sys-prompt-area {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 12px; padding: 10px;
+    resize: vertical; min-height: 90px;
+    font-family: inherit; line-height: 1.55;
+    outline: none;
+    transition: border-color .25s, box-shadow .25s;
+    margin-bottom: 10px;
+  }
+  .sys-prompt-area:focus { border-color: var(--ac1); box-shadow: 0 0 0 3px rgba(var(--ac1-rgb), .12); }
+
+  .btn-sm {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px; font-weight: 500; font-family: inherit;
+    cursor: pointer;
+    transition: border-color .2s, color .2s, transform .15s, box-shadow .2s;
+    width: 100%; margin-bottom: 8px;
+  }
+  .btn-sm:hover { border-color: var(--ac1); color: var(--ac1); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(var(--ac1-rgb), .15); }
+  .btn-sm:active { transform: translateY(0) scale(.98); }
+  .btn-sm.danger:hover { border-color: var(--red); color: var(--red); box-shadow: 0 4px 14px rgba(248,113,113,.15); }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
+  .toggle-label { font-size: 12.5px; color: #9fb0c8; }
+  .toggle {
+    width: 38px; height: 21px;
+    background: rgba(148,163,184,.18);
+    border-radius: 11px;
+    position: relative; cursor: pointer;
+    transition: background .25s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: linear-gradient(90deg, var(--ac1), var(--ac2)); box-shadow: 0 0 10px rgba(var(--ac1-rgb), .35); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 15px; height: 15px;
+    background: #fff;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: left .25s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .toggle.on::after { left: 20px; }
+
+  .stats-box {
+    margin: 14px 18px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 11px 13px;
+  }
+  .stat-item { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+  .stat-item:last-child { margin-bottom: 0; }
+  .stat-val { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 11px; }
+
+  .sidebar-footer { padding: 10px 18px 16px; font-size: 10px; color: var(--faint); letter-spacing: .5px; }
+
+  .server-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 11px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 11.5px; color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background .3s, box-shadow .3s; }
+  .status-dot.online  { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2.4s infinite; }
+  .status-dot.offline { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+
+  .sidebar-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+
+  /* ══ MAIN ═══════════════════════════════════════ */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; z-index: 1; }
+
+  #topbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(1.3);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    min-height: 56px;
+  }
+  #toggle-sidebar {
+    background: none; border: none;
+    color: var(--muted);
+    font-size: 18px; cursor: pointer;
+    padding: 4px 8px; border-radius: 8px;
+    transition: color .2s, background .2s, transform .2s;
+  }
+  #toggle-sidebar:hover { color: var(--text); background: var(--panel); transform: scale(1.1); }
+  .topbar-title { flex: 1; font-weight: 700; font-size: 15px; }
+  .topbar-sub { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .topbar-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    padding: 6px 11px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer; font-size: 13px;
+    color: var(--muted);
+    transition: border-color .2s, color .2s, transform .15s, box-shadow .2s;
+    user-select: none;
+  }
+  .icon-btn:hover { border-color: var(--ac1); color: var(--ac1); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(var(--ac1-rgb), .18); }
+  .icon-btn:active { transform: translateY(0) scale(.95); }
+
+  /* ══ MESSAGES ═══════════════════════════════════ */
+  #messages {
+    flex: 1; overflow-y: auto;
+    padding: 24px clamp(16px, 5vw, 60px);
+    display: flex; flex-direction: column; gap: 18px;
+    scroll-behavior: smooth;
+  }
+
+  /* welcome */
+  #welcome {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex: 1; text-align: center;
+    padding: 40px 20px;
+    animation: fadeIn .5s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .orb-wrap { position: relative; width: 120px; height: 120px; margin-bottom: 26px; }
+  .orb-core {
+    position: absolute; inset: 26px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.85), var(--ac1) 38%, var(--ac2) 78%);
+    box-shadow: 0 0 38px rgba(var(--ac1-rgb), .55), 0 0 90px rgba(var(--ac2-rgb), .3);
+    animation: breathe 4.2s ease-in-out infinite;
+    transition: background 1s;
+  }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+  .orb-ring {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
+    border-top-color: var(--ac1);
+    border-right-color: rgba(var(--ac2-rgb), .45);
+    animation: spinRing 7s linear infinite;
+  }
+  .orb-ring.r2 { inset: 10px; border-top-color: var(--ac2); border-right-color: rgba(var(--ac1-rgb), .4); animation-duration: 11s; animation-direction: reverse; }
+  @keyframes spinRing { to { transform: rotate(360deg); } }
+  .orb-halo {
+    position: absolute; inset: -14px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--ac1-rgb), .25);
+    animation: halo 3.4s ease-out infinite;
+  }
+  @keyframes halo { from { transform: scale(.78); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+
+  .welcome-title {
+    font-size: 28px; font-weight: 800; margin-bottom: 10px; letter-spacing: -.4px;
+    background: linear-gradient(90deg, var(--text) 20%, var(--ac1) 45%, var(--ac2) 60%, var(--text) 85%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: textSheen 8s linear infinite;
+  }
+  .welcome-sub { font-size: 14px; color: var(--muted); max-width: 500px; margin-bottom: 30px; line-height: 1.65; }
+  .quick-prompts { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; max-width: 600px; }
+  .quick-btn {
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 8px 16px;
+    font-size: 13px; color: var(--muted);
+    cursor: pointer;
+    transition: border-color .2s, color .2s, transform .2s, box-shadow .25s;
+    opacity: 0;
+    animation: fadeUp .5s ease forwards;
+  }
+  .quick-btn:nth-child(1) { animation-delay: .10s; }
+  .quick-btn:nth-child(2) { animation-delay: .18s; }
+  .quick-btn:nth-child(3) { animation-delay: .26s; }
+  .quick-btn:nth-child(4) { animation-delay: .34s; }
+  .quick-btn:nth-child(5) { animation-delay: .42s; }
+  .quick-btn:nth-child(6) { animation-delay: .50s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .quick-btn:hover {
+    border-color: rgba(var(--ac1-rgb), .6); color: var(--text);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(var(--ac1-rgb), .18);
+  }
+
+  /* message bubbles */
+  .msg { animation: msgIn .38s cubic-bezier(.21,1.02,.55,1); max-width: 900px; width: 100%; margin: 0 auto; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+  .msg-header { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+  .msg-avatar {
+    width: 30px; height: 30px;
+    border-radius: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .msg.user .msg-avatar { background: rgba(var(--ac2-rgb), .14); border-color: rgba(var(--ac2-rgb), .3); }
+  .msg.assistant .msg-avatar {
+    background: linear-gradient(135deg, rgba(var(--ac1-rgb), .22), rgba(var(--ac2-rgb), .22));
+    border-color: rgba(var(--ac1-rgb), .3);
+    box-shadow: 0 0 12px rgba(var(--ac1-rgb), .15);
+  }
+  .msg-role { font-size: 12.5px; font-weight: 700; color: #9fb0c8; }
+  .msg-time { font-size: 11px; color: var(--faint); }
+
+  .msg .msg-body {
+    border-radius: var(--r);
+    padding: 14px 18px;
+    position: relative;
+    line-height: 1.7;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .msg.user .msg-body {
+    background: linear-gradient(135deg, rgba(var(--ac2-rgb), .10), rgba(var(--ac1-rgb), .06));
+    border: 1px solid rgba(var(--ac2-rgb), .28);
+  }
+  .msg.assistant .msg-body {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 24px rgba(0,0,0,.25);
+  }
+  .msg.error .msg-body { border-color: var(--red); background: rgba(248,113,113,.06); }
+
+  .msg-meta {
+    display: flex; align-items: center; gap: 7px;
+    margin-top: 7px;
+    font-size: 11px; color: var(--faint);
+    font-family: var(--mono);
+  }
+  .regen-btn {
+    display: none;
+    align-items: center; gap: 4px;
+    background: none; border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px; padding: 2px 9px;
+    font-size: 11px; font-family: inherit;
+    cursor: pointer;
+    transition: border-color .2s, color .2s;
+    margin-left: auto;
+  }
+  .msg.assistant:last-child .regen-btn { display: inline-flex; }
+  .regen-btn:hover { border-color: var(--ac1); color: var(--ac1); }
+
+  /* typing indicator */
+  .gen-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; }
+  .tdot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--ac1), var(--ac2));
+    animation: dotBounce 1.2s ease-in-out infinite;
+  }
+  .tdot:nth-child(2) { animation-delay: .15s; }
+  .tdot:nth-child(3) { animation-delay: .30s; }
+  @keyframes dotBounce { 0%,60%,100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-6px); opacity: 1; } }
+  .gen-time { font-size: 11px; color: var(--faint); font-family: var(--mono); margin-left: 8px; }
+
+  /* thinking block */
+  .think-block {
+    background: rgba(var(--think-rgb), .07);
+    border: 1px solid rgba(var(--think-rgb), .35);
+    border-left: 3px solid rgb(var(--think-rgb));
+    border-radius: var(--r);
+    margin-bottom: 10px;
+    overflow: hidden;
+    animation: msgIn .3s ease;
+  }
+  .think-toggle {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 14px;
+    cursor: pointer;
+    font-size: 12px; font-weight: 600;
+    color: var(--think);
+    user-select: none;
+    transition: background .2s;
+  }
+  .think-toggle:hover { background: rgba(var(--think-rgb), .1); }
+  .think-arrow { transition: transform .25s cubic-bezier(.34,1.56,.64,1); font-size: 9px; }
+  .think-arrow.open { transform: rotate(90deg); }
+  .think-tokens { margin-left: auto; color: var(--faint); font-family: var(--mono); font-size: 10.5px; }
+  .think-content {
+    display: none;
+    padding: 12px 14px;
+    font-size: 12px; color: var(--think);
+    white-space: pre-wrap;
+    font-family: var(--mono);
+    line-height: 1.55;
+    border-top: 1px solid rgba(var(--think-rgb), .2);
+    max-height: 340px; overflow-y: auto;
+  }
+  .think-content.open { display: block; animation: fadeIn .25s ease; }
+
+  .think-live {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(var(--think-rgb), .08);
+    border: 1px solid rgba(var(--think-rgb), .4);
+    border-radius: 22px;
+    padding: 6px 14px;
+    font-size: 12px; font-weight: 600;
+    color: var(--think);
+    margin-bottom: 10px;
+    position: relative; overflow: hidden;
+  }
+  .think-live::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(var(--think-rgb), .22) 50%, transparent 70%);
+    animation: shimmer 1.8s linear infinite;
+  }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .think-live-dot { width: 6px; height: 6px; background: rgb(var(--think-rgb)); border-radius: 50%; animation: pulse 1s infinite; }
+
+  /* copy btn */
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    opacity: 0;
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px; cursor: pointer;
+    transition: opacity .15s, color .15s, border-color .15s;
+    z-index: 2;
+  }
+  .msg-body:hover .copy-btn { opacity: 1; }
+  .copy-btn:hover { color: var(--ac1); border-color: var(--ac1); }
+
+  /* markdown */
+  .msg-body h1, .msg-body h2, .msg-body h3 { margin: 15px 0 8px; font-weight: 700; }
+  .msg-body h1 { font-size: 19px; }
+  .msg-body h2 { font-size: 16.5px; }
+  .msg-body h3 { font-size: 14.5px; color: var(--ac1); }
+  .msg-body p  { margin-bottom: 10px; }
+  .msg-body p:last-child { margin-bottom: 0; }
+  .msg-body ul, .msg-body ol { padding-left: 22px; margin-bottom: 10px; }
+  .msg-body li { margin-bottom: 4px; }
+  .msg-body li::marker { color: var(--ac1); }
+  .msg-body code {
+    background: rgba(var(--ac1-rgb), .1);
+    border: 1px solid rgba(var(--ac1-rgb), .22);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+  .codeblock { margin: 12px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #0b0f17; }
+  .code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px;
+    background: rgba(148,163,184,.06);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+    font-family: var(--mono);
+  }
+  .code-copy {
+    background: none; border: none; color: var(--muted);
+    font-size: 11px; font-family: inherit; cursor: pointer;
+    padding: 1px 6px; border-radius: 4px;
+    transition: color .15s, background .15s;
+  }
+  .code-copy:hover { color: var(--ac1); background: rgba(var(--ac1-rgb), .1); }
+  .codeblock pre { background: none; border: none; border-radius: 0; padding: 13px 14px; overflow-x: auto; margin: 0; }
+  .msg-body pre code, .codeblock pre code { background: none !important; border: none; padding: 0; font-size: 13px; line-height: 1.6; font-family: var(--mono); }
+  .msg-body blockquote {
+    border-left: 3px solid var(--ac2);
+    padding: 4px 0 4px 14px;
+    color: var(--muted);
+    margin: 10px 0; font-style: italic;
+    background: rgba(var(--ac2-rgb), .05);
+    border-radius: 0 8px 8px 0;
+  }
+  .msg-body table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+  .msg-body th, .msg-body td { border: 1px solid var(--border); padding: 8px 11px; text-align: left; }
+  .msg-body th { background: rgba(var(--ac1-rgb), .08); color: var(--ac1); font-weight: 700; }
+  .msg-body tr { transition: background .15s; }
+  .msg-body tbody tr:hover { background: rgba(148,163,184,.05); }
+  .msg-body hr { border: none; border-top: 1px solid var(--border); margin: 15px 0; }
+
+  /* streaming cursor */
+  .cursor {
+    display: inline-block;
+    width: 8px; height: 16px;
+    background: linear-gradient(180deg, var(--ac1), var(--ac2));
+    border-radius: 2px;
+    vertical-align: middle;
+    animation: blink .8s ease-in-out infinite;
+    margin-left: 3px;
+    box-shadow: 0 0 8px rgba(var(--ac1-rgb), .6);
+  }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .15; } }
+
+  /* ══ INPUT ══════════════════════════════════════ */
+  #input-area {
+    padding: 14px clamp(16px, 5vw, 60px) 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    backdrop-filter: blur(22px) saturate(1.3);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  }
+  #input-wrapper {
+    display: flex; align-items: flex-end; gap: 9px;
+    max-width: 900px; margin: 0 auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 11px 13px;
+    transition: border-color .25s, box-shadow .3s, transform .2s;
+  }
+  #input-wrapper:focus-within {
+    border-color: rgba(var(--ac1-rgb), .65);
+    box-shadow: 0 0 0 3px rgba(var(--ac1-rgb), .12), 0 8px 30px rgba(var(--ac1-rgb), .12);
+    transform: translateY(-1px);
+  }
+  #prompt {
+    flex: 1;
+    background: none; border: none; outline: none;
+    color: var(--text);
+    font-family: inherit; font-size: 14.5px;
+    resize: none; line-height: 1.55;
+    max-height: 180px;
+  }
+  #prompt::placeholder { color: var(--faint); }
+  #send-btn, #stop-btn {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    border: none; cursor: pointer;
+    font-size: 15px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .2s, opacity .2s;
+  }
+  #send-btn {
+    background: linear-gradient(135deg, var(--ac1), var(--ac2));
+    color: #04111d;
+    box-shadow: 0 4px 16px rgba(var(--ac1-rgb), .35);
+  }
+  #send-btn:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 8px 24px rgba(var(--ac1-rgb), .5); }
+  #send-btn:active { transform: scale(.92); }
+  #send-btn:disabled { opacity: .35; cursor: default; transform: none; box-shadow: none; }
+  #stop-btn {
+    display: none;
+    background: rgba(248,113,113,.14);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,.35);
+    animation: pulse 1.6s infinite;
+  }
+  #stop-btn:hover { background: rgba(248,113,113,.28); }
+
+  .input-footer {
+    display: flex; justify-content: space-between;
+    max-width: 900px; margin: 7px auto 0;
+    font-size: 11px; color: var(--faint);
+  }
+  .shortcut kbd {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-family: var(--mono);
+  }
+
+  /* ══ MATH (KaTeX) ═══════════════════════════════ */
+  .math-display { overflow-x: auto; padding: 10px 4px; text-align: center; }
+  .math-inline  { vertical-align: middle; }
+  .katex { color: var(--text); font-size: 1em; }
+  .katex-display { margin: 6px 0; }
+  .katex-display > .katex { color: var(--text); }
+
+  /* ══ TOAST ══════════════════════════════════════ */
+  #toast {
+    position: fixed;
+    bottom: 26px; left: 50%;
+    transform: translateX(-50%) translateY(70px);
+    background: var(--panel-solid);
+    border: 1px solid rgba(var(--ac1-rgb), .55);
+    color: var(--ac1);
+    padding: 9px 20px;
+    border-radius: 22px;
+    font-size: 13px; font-weight: 600;
+    opacity: 0;
+    transition: opacity .35s, transform .35s cubic-bezier(.34,1.4,.64,1);
+    pointer-events: none;
+    z-index: 999;
+    box-shadow: 0 10px 36px rgba(0,0,0,.5), 0 0 20px rgba(var(--ac1-rgb), .15);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ══ CONTROLE DO SERVIDOR (sidebar) ═════════════ */
+  .srv-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 11px; margin-bottom: 8px;
+  }
+  .srv-top { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); margin-bottom: 9px; }
+  .srv-top .srv-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-dot.busy { background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: pulse 1s infinite; }
+  .srv-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .mini-btn {
+    background: rgba(148,163,184,.06); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 6px 4px; font-size: 11px; font-family: inherit; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+    transition: border-color .2s, color .2s, background .2s, transform .12s;
+    white-space: nowrap;
+  }
+  .mini-btn:hover:not(:disabled) { border-color: var(--ac1); color: var(--ac1); background: rgba(var(--ac1-rgb), .08); }
+  .mini-btn:active:not(:disabled) { transform: scale(.96); }
+  .mini-btn:disabled { opacity: .35; cursor: default; }
+  .mini-btn.go:hover:not(:disabled)   { border-color: var(--green); color: var(--green); background: rgba(74,222,128,.08); }
+  .mini-btn.stop:hover:not(:disabled) { border-color: var(--red);   color: var(--red);   background: rgba(248,113,113,.08); }
+  .mini-btn.wide { grid-column: span 3; }
+  .mini-btn.span2 { grid-column: span 2; }
+  .mem-row { margin-top: 9px; font-size: 10.5px; color: var(--muted); font-family: var(--mono); }
+  .mem-row .lbl { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .bar { height: 5px; background: rgba(148,163,184,.14); border-radius: 3px; overflow: hidden; position: relative; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ac1), var(--ac2)); transition: width .6s ease; }
+  .bar > i.ollama { background: var(--amber); opacity: .9; }
+  .bar.warn > i:not(.ollama) { background: linear-gradient(90deg, var(--amber), var(--red)); }
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spinRing .7s linear infinite; }
+
+  /* ══ BANNER (Ollama parado / carregando) ════════ */
+  #srv-banner {
+    display: none; max-width: 900px; margin: 0 auto 10px;
+    align-items: center; gap: 10px;
+    background: rgba(251,191,36,.07); border: 1px solid rgba(251,191,36,.35);
+    color: #fcd34d; border-radius: 12px; padding: 8px 12px; font-size: 12.5px;
+  }
+  #srv-banner.show { display: flex; }
+  #srv-banner span { flex: 1; }
+  #srv-banner .mini-btn { flex: 0 0 auto; padding: 5px 12px; }
+
+  /* ══ ANEXO DE IMAGENS (modelos com visão) ═══════ */
+  #attach-btn {
+    width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; font-size: 16px; display: none; align-items: center; justify-content: center;
+    transition: border-color .2s, color .2s;
+  }
+  #attach-btn.show { display: flex; }
+  #attach-btn:hover { border-color: var(--ac1); color: var(--ac1); }
+  #thumbs { display: none; gap: 8px; max-width: 900px; margin: 0 auto 8px; flex-wrap: wrap; }
+  #thumbs.show { display: flex; }
+  .thumb { position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-hi); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; border: none; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; cursor: pointer; line-height: 18px; padding: 0; }
+  .msg-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .msg-imgs img { max-width: 180px; max-height: 140px; border-radius: 10px; border: 1px solid var(--border); }
+  .img-note { font-size: 11px; color: var(--faint); margin-bottom: 6px; }
+  #input-wrapper.drag { border-color: var(--ac1); box-shadow: 0 0 0 3px rgba(var(--ac1-rgb), .2); }
+
+  /* ══ DICA NO WELCOME / CAPACIDADES ══════════════ */
+  .tip-box {
+    margin-top: 26px; max-width: 560px; display: flex; gap: 10px; align-items: flex-start; text-align: left;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; font-size: 12.5px; color: var(--muted); line-height: 1.55;
+    cursor: pointer; transition: border-color .2s;
+  }
+  .tip-box:hover { border-color: var(--border-hi); }
+  .tip-box b { color: var(--amber); font-weight: 700; }
+  .caps { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .cap {
+    font-size: 10px; font-weight: 700; letter-spacing: .3px; padding: 2px 8px; border-radius: 10px;
+    background: rgba(var(--ac1-rgb), .08); border: 1px solid rgba(var(--ac1-rgb), .25); color: var(--ac1);
+  }
+  .cap.off { color: var(--faint); border-color: var(--border); background: none; text-decoration: line-through; }
+  .toggle.disabled { opacity: .3; pointer-events: none; }
+  .hint { font-size: 10.5px; color: var(--faint); line-height: 1.45; margin: -6px 0 12px; }
+
+  /* ══ PAINEL (overlay) ═══════════════════════════ */
+  #dash {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: rgba(3,5,10,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  #dash.open { display: flex; animation: fadeIn .25s ease; }
+  .dash-win {
+    width: min(1080px, 100%); height: min(760px, 100%);
+    background: rgba(10,14,22,.92); border: 1px solid var(--border-hi); border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(var(--ac1-rgb), .08);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dash-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .dash-head h2 { font-size: 16px; font-weight: 800; flex: 1; }
+  .dash-head h2 small { font-weight: 500; font-size: 12px; color: var(--muted); margin-left: 8px; }
+  .dash-tabs { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .dash-tab {
+    background: none; border: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+    padding: 8px 14px 10px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+  }
+  .dash-tab:hover { color: var(--text); }
+  .dash-tab.on { color: var(--ac1); border-bottom-color: var(--ac1); }
+  .dash-body { flex: 1; overflow-y: auto; padding: 18px 20px 22px; }
+  .dash-pane { display: none; }
+  .dash-pane.on { display: block; animation: fadeIn .2s ease; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 15px; }
+  .card h4 { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); margin-bottom: 8px; }
+  .card .big { font-size: 20px; font-weight: 800; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .card .sub { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .card .bar { margin: 8px 0 6px; height: 7px; }
+  .card code { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .act-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .act {
+    text-align: left; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px 13px; cursor: pointer; color: var(--text); font: inherit;
+    transition: border-color .2s, transform .12s, background .2s;
+  }
+  .act:hover:not(:disabled) { border-color: var(--ac1); background: rgba(var(--ac1-rgb), .06); transform: translateY(-1px); }
+  .act:disabled { opacity: .35; cursor: default; }
+  .act b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .act span { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+  .act.go:hover:not(:disabled)  { border-color: var(--green); background: rgba(74,222,128,.06); }
+  .act.red:hover:not(:disabled) { border-color: var(--red);   background: rgba(248,113,113,.06); }
+  .act.confirm { border-color: var(--red) !important; background: rgba(248,113,113,.1) !important; }
+  .sec-title { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); font-weight: 700; margin: 4px 0 10px; }
+  .mtable { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 18px; }
+  .mtable th { text-align: left; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--faint); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .mtable td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .mtable td.num { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .mtable .row-acts { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap; }
+  .mtable .row-acts .mini-btn { padding: 5px 9px; }
+  .pill-live { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--green); }
+  .pull-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .inp {
+    flex: 1; background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 13px; outline: none;
+  }
+  .inp:focus { border-color: var(--ac1); }
+  select.inp { appearance: auto; }
+  .sugs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sug { font-size: 11.5px; padding: 3px 10px; border-radius: 12px; border: 1px solid var(--border); color: var(--muted); cursor: pointer; background: none; font-family: var(--mono); }
+  .sug:hover { color: var(--ac1); border-color: var(--ac1); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .field { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .field .desc { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+  .field .inp { width: 100%; }
+  .field code { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .logbox {
+    background: #070a10; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    font-family: var(--mono); font-size: 11.5px; color: #9fb0c8; white-space: pre-wrap; word-break: break-all;
+    height: 470px; overflow-y: auto; line-height: 1.5;
+  }
+  .tips-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .tip-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+  .tip-card b { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+  .tip-card code, .field .desc code { font-family: var(--mono); font-size: 11px; background: rgba(148,163,184,.1); padding: 1px 5px; border-radius: 4px; color: var(--text); }
+  .bench-out { font-family: var(--mono); font-size: 12px; color: var(--muted); margin: -8px 0 16px; min-height: 18px; }
+  .ctx-warn { color: var(--amber) !important; }
+  /* ══ MEMÓRIA DA SESSÃO ═════════════════════════ */
+  .mem-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; max-height: 210px; overflow-y: auto; }
+  .mem-item {
+    display: flex; gap: 6px; align-items: flex-start;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; font-size: 11.5px; color: #b8c6da; line-height: 1.4;
+    animation: fadeIn .3s ease;
+  }
+  .mem-item.manual { border-left: 2px solid var(--amber); }
+  .mem-item span { flex: 1; }
+  .mem-item button { background: none; border: none; color: var(--faint); cursor: pointer; font-size: 12px; padding: 0 2px; }
+  .mem-item button:hover { color: var(--red); }
+  .mem-empty { font-size: 11.5px; color: var(--faint); font-style: italic; margin-bottom: 8px; }
+  #mem-count { color: var(--ac1); letter-spacing: 0; margin-left: 4px; }
+  .mem-tag { color: var(--ac1); }
+  @media (max-width: 720px) { #dash { padding: 0; } .dash-win { border-radius: 0; height: 100%; } }
+</style>
+</head>
+<body data-theme="lfm">
+
+<div id="bg-fx">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div id="bg-grid"></div>
+</div>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <div class="logo-icon" id="logo-icon">💧</div>
+      <div>
+        <div class="logo-name"  id="logo-name">LFM2.5-8B</div>
+        <div class="logo-model" id="logo-model">Liquid AI · via Ollama</div>
+      </div>
+    </div>
+    <div class="badge"><span class="badge-dot"></span> Ollama · SSD externo</div>
+  </div>
+
+  <div class="model-wrap">
+    <div class="section-label" style="margin-bottom:8px;margin-top:12px">Modelo</div>
+    <select class="model-select" id="model-select" onchange="switchModel(this.value)">
+      <option value="lfm2.5:8b">💧 LFM2.5-8B (Liquid AI)</option>
+      <option value="gemma4:e4b">♊ Gemma4:e4b (Google)</option>
+    </select>
+    <div class="caps" id="caps"></div>
+  </div>
+
+  <div class="sidebar-scroll">
+    <div class="sidebar-section" style="margin-top:14px">
+      <div class="section-label">Parâmetros</div>
+
+      <div class="control-row">
+        <span class="control-label">Temperatura</span>
+        <span class="control-value" id="val-temp">0.6</span>
+      </div>
+      <input type="range" id="rng-temp" min="0.1" max="1.2" step="0.05" value="0.6">
+
+      <div class="control-row">
+        <span class="control-label">Max tokens</span>
+        <span class="control-value" id="val-maxtok">4096</span>
+      </div>
+      <input type="range" id="rng-maxtok" min="256" max="16384" step="256" value="4096">
+      <div class="hint">Limite de tokens por resposta (inclui o raciocínio). Se a resposta cortar no meio, aumente.</div>
+
+      <div class="preset-row">
+        <button class="preset-chip" onclick="applyPreset('preciso')">Preciso</button>
+        <button class="preset-chip" onclick="applyPreset('padrao')">Padrão</button>
+        <button class="preset-chip" onclick="applyPreset('criativo')">Criativo</button>
+      </div>
+
+      <button class="adv-toggle" onclick="toggleAdv()"><span id="adv-arrow">▸</span> Avançado</button>
+      <div id="adv-params" style="display:none">
+        <div class="control-row">
+          <span class="control-label">Top K</span>
+          <span class="control-value" id="val-topk">40</span>
+        </div>
+        <input type="range" id="rng-topk" min="1" max="100" step="1" value="40">
+
+        <div class="control-row">
+          <span class="control-label">Top P</span>
+          <span class="control-value" id="val-topp">0.9</span>
+        </div>
+        <input type="range" id="rng-topp" min="0.1" max="1" step="0.05" value="0.9">
+
+        <div class="control-row">
+          <span class="control-label">Repeat penalty</span>
+          <span class="control-value" id="val-rep">1.1</span>
+        </div>
+        <input type="range" id="rng-rep" min="1" max="1.5" step="0.05" value="1.1">
+
+        <div class="control-row">
+          <span class="control-label">Contexto (num_ctx)</span>
+          <span class="control-value" id="val-ctx">8192</span>
+        </div>
+        <input type="range" id="rng-ctx" min="2048" max="32768" step="2048" value="8192">
+        <div class="hint">Memória da conversa. Cada dobro de contexto usa mais RAM. Com 16 GB: até 16k tranquilo; 32k só com um modelo e poucos apps abertos.</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="margin-top:10px">
+      <div class="section-label">Opções</div>
+      <div class="toggle-row">
+        <span class="toggle-label">Thinking (raciocínio)</span>
+        <div class="toggle on" id="tog-thinking"></div>
+      </div>
+      <div class="hint" id="think-hint">Desligar deixa respostas simples bem mais rápidas.</div>
+      <div class="toggle-row">
+        <span class="toggle-label">Streaming</span>
+        <div class="toggle on" id="tog-streaming"></div>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Renderizar Markdown</span>
+        <div class="toggle on" id="tog-md"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="margin-top:10px">
+      <div class="section-label">System Prompt</div>
+      <textarea id="sys-prompt" class="sys-prompt-area">Você é um assistente útil. Responda sempre em português do Brasil, exceto termos técnicos sem tradução adequada. Quando não souber algo com certeza, diga claramente que não sabe.</textarea>
+      <button class="btn-sm" onclick="applySystemPrompt()">✓ Aplicar</button>
+      <button class="btn-sm danger" onclick="clearChat()">⊘ Limpar conversa</button>
+    </div>
+
+    <div class="sidebar-section" style="margin-top:10px">
+      <div class="section-label">🧠 Memória da sessão <span id="mem-count"></span></div>
+      <div class="toggle-row">
+        <span class="toggle-label">Anotar fatos automaticamente</span>
+        <div class="toggle on" id="tog-mem"></div>
+      </div>
+      <div id="mem-list" class="mem-list"></div>
+      <input class="inp" id="mem-inp" style="width:100%;font-size:12px;padding:7px 10px;margin-bottom:8px" placeholder="+ lembrar… (Enter)">
+      <button class="btn-sm danger" onclick="memClear()">🗑 Apagar memória</button>
+      <div class="hint" style="margin-top:2px">Fatos importantes desta conversa, salvos no SSD em <code>memoria/sessao.md</code>. Valem para os dois modelos e são apagados ao limpar a conversa ou encerrar tudo. Atalho: <code>/lembrar texto</code>.</div>
+    </div>
+
+    <div class="stats-box">
+      <div class="section-label" style="margin-bottom:8px">Sessão</div>
+      <div class="stat-item"><span>Mensagens</span><span class="stat-val" id="s-msgs">0</span></div>
+      <div class="stat-item"><span>Tokens estimados</span><span class="stat-val" id="s-tokens">0</span></div>
+      <div class="stat-item"><span>Thinkings</span><span class="stat-val" id="s-thinks">0</span></div>
+      <div class="stat-item"><span>Última resposta</span><span class="stat-val" id="s-last">—</span></div>
+      <div class="stat-item"><span>Velocidade</span><span class="stat-val" id="s-tps">—</span></div>
+      <div class="stat-item"><span>Contexto usado</span><span class="stat-val" id="s-ctx">—</span></div>
+    </div>
+  </div><!-- /.sidebar-scroll -->
+
+  <div style="padding: 0 18px 14px;">
+    <div class="srv-card">
+      <div class="srv-top">
+        <span class="status-dot" id="srv-dot"></span>
+        <span class="srv-label" id="srv-label">verificando...</span>
+      </div>
+      <div class="srv-btns">
+        <button class="mini-btn go"   id="b-start"   onclick="ctl('start')"   title="Inicia o Ollama a partir do SSD">▶ Iniciar</button>
+        <button class="mini-btn stop" id="b-stop"    onclick="ctl('stop')"    title="Para o Ollama e libera toda a memória">■ Parar</button>
+        <button class="mini-btn"      id="b-restart" onclick="ctl('restart')" title="Reinicia (aplica os Ajustes)">↻ Reiniciar</button>
+        <button class="mini-btn"      id="b-warm"    onclick="ctl('warm', currentModel)" title="Carrega o modelo atual na RAM agora (1ª resposta instantânea)">⚡ Carregar</button>
+        <button class="mini-btn span2" id="b-unload" onclick="ctl('unload')"  title="Tira os modelos da RAM sem parar o Ollama">🧹 Liberar memória</button>
+        <button class="mini-btn wide"  onclick="openDash()" title="Painel completo">⚙ Painel · modelos · ajustes · dicas</button>
+      </div>
+      <div class="mem-row" id="mem-row" title="Amarelo = memória usada pelo Ollama">
+        <div class="lbl"><span>RAM</span><span id="mem-txt">—</span></div>
+        <div class="bar" id="mem-bar"><i id="mem-used" style="width:0"></i><i class="ollama" id="mem-oll" style="width:0"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="sidebar-footer" id="sidebar-footer">Ollama · lfm2.5 · Liquid AI</div>
+</aside>
+
+<!-- MAIN -->
+<main id="main">
+  <div id="topbar">
+    <button id="toggle-sidebar" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+    <div class="topbar-title" id="topbar-title">
+      LFM2.5-8B <span class="topbar-sub">· Liquid AI via Ollama</span>
+    </div>
+    <div class="topbar-actions">
+      <div class="icon-btn" title="Painel de controle (⌘P)" onclick="openDash()">⚙ Painel</div>
+      <div class="icon-btn" title="Exportar conversa (.md)" onclick="exportChat()">⬇</div>
+      <div class="icon-btn" title="Limpar (⌘K)" onclick="clearChat()">✕</div>
+    </div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="input-area">
+    <div id="srv-banner"><span id="srv-banner-txt">Ollama parado.</span><button class="mini-btn go" onclick="ctl('start')">▶ Iniciar Ollama</button></div>
+    <div id="thumbs"></div>
+    <div id="input-wrapper">
+      <button id="attach-btn" onclick="document.getElementById('file-in').click()" title="Anexar imagem (ou cole / arraste)">📎</button>
+      <input type="file" id="file-in" accept="image/*" multiple hidden>
+      <textarea id="prompt" rows="1" placeholder="Digite sua mensagem... (Enter envia, Shift+Enter nova linha)"></textarea>
+      <button id="stop-btn" onclick="stopGeneration()" title="Parar (Esc)">■</button>
+      <button id="send-btn" onclick="sendMessage()" title="Enviar">▶</button>
+    </div>
+    <div class="input-footer">
+      <span id="char-count">0 chars</span>
+      <span class="shortcut"><kbd>Enter</kbd> enviar · <kbd>Shift+Enter</kbd> nova linha · <kbd>Esc</kbd> parar · <kbd>⌘K</kbd> limpar · <kbd>⌘P</kbd> painel</span>
+    </div>
+  </div>
+</main>
+
+
+<!-- PAINEL DE CONTROLE -->
+<div id="dash" onclick="if(event.target===this)closeDash()">
+  <div class="dash-win">
+    <div class="dash-head">
+      <h2>⚙ Painel HyperChat <small id="dash-sub">Ollama no SSD externo</small></h2>
+      <div class="icon-btn" onclick="closeDash()" title="Fechar (Esc)">✕</div>
+    </div>
+    <div class="dash-tabs">
+      <button class="dash-tab on" data-tab="geral">Visão geral</button>
+      <button class="dash-tab" data-tab="modelos">Modelos</button>
+      <button class="dash-tab" data-tab="ajustes">Ajustes de desempenho</button>
+      <button class="dash-tab" data-tab="logs">Logs</button>
+      <button class="dash-tab" data-tab="dicas">Dicas</button>
+    </div>
+    <div class="dash-body">
+
+      <!-- VISÃO GERAL -->
+      <div class="dash-pane on" id="pane-geral">
+        <div class="cards">
+          <div class="card"><h4>Ollama</h4><div class="big" id="d-oll">—</div><div class="sub" id="d-oll-sub">—</div></div>
+          <div class="card"><h4>Modelo na memória</h4><div class="big" id="d-loaded">—</div><div class="sub" id="d-loaded-sub">—</div></div>
+          <div class="card"><h4>RAM do Mac</h4><div class="big" id="d-mem">—</div><div class="bar" id="d-mem-bar"><i id="d-mem-used" style="width:0"></i><i class="ollama" id="d-mem-oll" style="width:0"></i></div><div class="sub" id="d-mem-sub">—</div></div>
+          <div class="card"><h4>SSD externo</h4><div class="big" id="d-disk">—</div><div class="bar"><i id="d-disk-bar" style="width:0"></i></div><div class="sub" id="d-disk-sub">—</div></div>
+        </div>
+
+        <div class="sec-title">Controle</div>
+        <div class="act-grid">
+          <button class="act go"  data-need="down" onclick="ctl('start')"><b>▶ Iniciar Ollama</b><span>Sobe o servidor usando binário e modelos do SSD.</span></button>
+          <button class="act red" data-need="up"   onclick="ctl('stop')"><b>■ Parar Ollama</b><span>Encerra o servidor e devolve toda a RAM ao Mac.</span></button>
+          <button class="act"     data-need="up"   onclick="ctl('restart')"><b>↻ Reiniciar</b><span>Aplica mudanças dos Ajustes. Descarrega os modelos.</span></button>
+          <button class="act"     data-need="up"   onclick="ctl('warm', currentModel)"><b>⚡ Pré-carregar modelo</b><span id="d-warm-sub">Carrega o modelo do chat na RAM agora.</span></button>
+          <button class="act"     data-need="up"   onclick="ctl('unload')"><b>🧹 Liberar memória</b><span>Descarrega os modelos da RAM, Ollama continua ativo.</span></button>
+          <button class="act"                      onclick="ctl('purge')"><b>🧽 Limpar cache do macOS</b><span>Roda <code>purge</code> (pede a senha do Mac). Útil após trocar de modelo.</span></button>
+          <button class="act"     data-need="up"   onclick="runBench()"><b>⏱ Teste de velocidade</b><span>Mede carga do SSD, leitura do prompt e tokens/s do modelo atual.</span></button>
+          <button class="act red"                  onclick="confirmAct(this, () => ctl('down'))"><b>⏻ Encerrar tudo</b><span>Para Ollama e este painel. Reabra pelo app "HyperChat".</span></button>
+          <button class="act red"                  onclick="confirmAct(this, () => ctl('eject'))"><b>⏏ Encerrar e ejetar SSD</b><span>Para tudo e ejeta o disco com segurança para desconectar.</span></button>
+        </div>
+        <div class="bench-out" id="bench-out"></div>
+        <div class="tip-box" id="dash-tip" onclick="nextTip('dash-tip')"></div>
+      </div>
+
+      <!-- MODELOS -->
+      <div class="dash-pane" id="pane-modelos">
+        <div class="sec-title">Instalados no SSD</div>
+        <table class="mtable">
+          <thead><tr><th>Modelo</th><th>Tamanho</th><th>Detalhes</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="m-rows"><tr><td colspan="5" class="num">Ollama parado — inicie para listar.</td></tr></tbody>
+        </table>
+        <div class="sec-title">Baixar novo modelo (vai direto para o SSD)</div>
+        <div class="pull-row">
+          <input class="inp" id="pull-name" placeholder="nome:tag  — ex.: qwen3:8b  (veja ollama.com/library)">
+          <button class="mini-btn go" style="padding:0 16px" onclick="pullModel()">⬇ Baixar</button>
+        </div>
+        <div class="sugs">
+          <button class="sug" onclick="setPull('lfm2.5:8b')">lfm2.5:8b</button>
+          <button class="sug" onclick="setPull('gemma4:e4b')">gemma4:e4b</button>
+          <button class="sug" onclick="setPull('gemma4:e2b')">gemma4:e2b</button>
+          <button class="sug" onclick="setPull('qwen3:8b')">qwen3:8b</button>
+          <button class="sug" onclick="setPull('nomic-embed-text')">nomic-embed-text</button>
+        </div>
+        <div id="pull-box" style="display:none">
+          <div class="sub" id="pull-txt" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
+          <div class="bar" style="height:7px"><i id="pull-bar" style="width:0"></i></div>
+        </div>
+        <div class="hint" style="margin-top:14px">Com 16 GB de RAM, prefira modelos de até ~10 GB. Maiores que isso vão usar swap e ficar lentos.</div>
+      </div>
+
+      <!-- AJUSTES -->
+      <div class="dash-pane" id="pane-ajustes">
+        <div class="form-grid" id="cfg-form"></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="mini-btn go" style="padding:9px 18px" onclick="saveConfig(true)">💾 Salvar e reiniciar Ollama</button>
+          <button class="mini-btn" style="padding:9px 18px" onclick="saveConfig(false)">Salvar sem reiniciar</button>
+          <button class="mini-btn" style="padding:9px 18px" onclick="resetConfig()">Restaurar recomendados</button>
+          <span class="hint" style="margin:0">Gravado em <code>config.env</code> no SSD. Vale a partir do próximo início.</span>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="dash-pane" id="pane-logs">
+        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+          <select class="inp" id="log-src" style="flex:0 0 180px" onchange="loadLogs()"><option value="ollama">ollama.log</option><option value="painel">painel.log</option></select>
+          <button class="mini-btn" style="padding:8px 14px" onclick="loadLogs()">↻ Atualizar</button>
+          <span class="hint" style="margin:0">Procure por <code>offload</code> (camadas na GPU) e <code>error</code>.</span>
+        </div>
+        <div class="logbox" id="logbox">—</div>
+      </div>
+
+      <!-- DICAS -->
+      <div class="dash-pane" id="pane-dicas"><div class="tips-list" id="tips-list"></div></div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── CONFIG DOS MODELOS ────────────────────────────
+// O chat fala direto com o Ollama; os botões falam com o painel.py (mesma origem desta página).
+let BASE = 'http://127.0.0.1:11434';          // atualizado a partir do config.env via /api/ctl/status
+const API  = () => BASE + '/api/chat';        // API nativa: options completas + think on/off
+const CTL  = '/api/ctl';                      // servidor de controle (painel.py)
+const LS   = 'dostolab.chat.v3';
+
+const DEFAULT_SYS = 'Você é um assistente útil. Responda sempre em português do Brasil, exceto termos técnicos sem tradução adequada. Quando não souber algo com certeza, diga claramente que não sabe.';
+
+// Defaults = parâmetros recomendados pelos fabricantes (páginas oficiais no ollama.com)
+const MODELS = {
+  'lfm2.5:8b': {
+    name: 'LFM2.5-8B', provider: 'Liquid AI · MoE 8B/1B ativo', icon: '💧', theme: 'lfm',
+    defaultTemp: 0.2, defaultTopK: 80, defaultTopP: 0.9, defaultRep: 1.05,
+    defaultMaxTok: 4096, defaultSystem: DEFAULT_SYS,
+    note: 'Muito rápido (só ~1B ativo por token). Ótimo para instruções, extração e ferramentas.'
+  },
+  'gemma4:e4b': {
+    name: 'Gemma4:e4b', provider: 'Google · 4B efetivo · visão', icon: '♊', theme: 'gemma',
+    defaultTemp: 1.0, defaultTopK: 64, defaultTopP: 0.95, defaultRep: 1.0,
+    defaultMaxTok: 4096, defaultSystem: DEFAULT_SYS,
+    note: 'Mais capaz em raciocínio e código. Entende imagens (📎). Carrega mais devagar (~10 GB).'
+  }
+};
+const LEGACY_KEYS = { 'lfm2.5': 'lfm2.5:8b', 'lfm2.5:latest': 'lfm2.5:8b' };
+function modelCfg(key) {
+  return MODELS[key] || { name: key, provider: 'via Ollama', icon: '🤖', theme: 'lfm',
+                          defaultTemp: 0.7, defaultTopK: 40, defaultTopP: 0.9, defaultRep: 1.1,
+                          defaultMaxTok: 2048, defaultSystem: DEFAULT_SYS, note: '' };
+}
+
+const QUICK_PROMPTS = [
+  'Explique o que é entropia de forma intuitiva',
+  'Qual a diferença entre fine-tuning e RAG?',
+  'Resolva: se 2x² − 5x + 2 = 0, quais os valores de x?',
+  'Escreva um script Python para análise de texto',
+  'Compare transformers e RNNs para NLP',
+  'O que é atenção multi-cabeça (multi-head attention)?'
+];
+
+// ── ESTADO ────────────────────────────────────────
+let currentModel  = 'lfm2.5:8b';
+let history       = [];   // [{role, content, thinking?, meta?}]
+let systemPrompt  = DEFAULT_SYS;
+let abortCtrl     = null;
+let streaming     = true;
+let showThinking  = true;
+let renderMd      = true;
+let sessionTokens = 0;
+let sessionThinks = 0;
+let generating    = false;
+let genTimer      = null;
+const noThinkModels = new Set();   // modelos que rejeitaram o parâmetro think
+const capsCache   = {};            // modelo → { caps:[], ctx }
+let   pendingImgs = [];            // imagens anexadas (base64, sem prefixo)
+let   SRV         = null;          // último /api/ctl/status
+let   ctlOnline   = false;         // painel.py acessível?
+let   memFacts    = [];            // memória da sessão (espelho de memoria/sessao.json)
+let   memAuto     = true;          // anotar fatos automaticamente após cada resposta
+let   memCtrl     = null;          // AbortController da anotação em andamento
+
+// ── PERSISTÊNCIA (localStorage) ───────────────────
+function saveState() {
+  try {
+    localStorage.setItem(LS, JSON.stringify({
+      model: currentModel,
+      temp: getTemp(), maxtok: getMaxTok(),
+      topk: getTopK(), topp: getTopP(), rep: getRepPen(), ctx: getNumCtx(),
+      streaming, showThinking, renderMd, memAuto,
+      systemPrompt,
+      sessionTokens, sessionThinks,
+      // imagens não são persistidas (localStorage tem ~5 MB); fica só a contagem
+      history: history.slice(-60).map(m => m.images ? { ...m, images: undefined, imgCount: m.images.length } : m)
+    }));
+  } catch { /* storage cheio ou indisponível */ }
+}
+
+function restoreState() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(LS) || 'null'); } catch {}
+  if (!s) {  // primeira vez: parâmetros recomendados do modelo
+    const cfg = modelCfg(currentModel);
+    setSlider('rng-temp', 'val-temp', cfg.defaultTemp); setSlider('rng-maxtok', 'val-maxtok', cfg.defaultMaxTok);
+    setSlider('rng-topk', 'val-topk', cfg.defaultTopK); setSlider('rng-topp', 'val-topp', cfg.defaultTopP);
+    setSlider('rng-rep', 'val-rep', cfg.defaultRep);
+    renderWelcome(); return;
+  }
+
+  if (s.model) {
+    currentModel = LEGACY_KEYS[s.model] || s.model;
+    ensureOption(currentModel);
+    document.getElementById('model-select').value = currentModel;
+  }
+  applyModelUI(currentModel);
+
+  if (typeof s.temp   === 'number') { setSlider('rng-temp',   'val-temp',   s.temp); }
+  if (typeof s.maxtok === 'number') { setSlider('rng-maxtok', 'val-maxtok', s.maxtok); }
+  if (typeof s.topk === 'number') { setSlider('rng-topk', 'val-topk', s.topk); }
+  if (typeof s.topp === 'number') { setSlider('rng-topp', 'val-topp', s.topp); }
+  if (typeof s.rep  === 'number') { setSlider('rng-rep',  'val-rep',  s.rep); }
+  if (typeof s.ctx  === 'number') { setSlider('rng-ctx',  'val-ctx',  s.ctx); }
+  if (typeof s.streaming    === 'boolean') streaming    = s.streaming;
+  if (typeof s.showThinking === 'boolean') showThinking = s.showThinking;
+  if (typeof s.renderMd     === 'boolean') renderMd     = s.renderMd;
+  if (typeof s.memAuto      === 'boolean') memAuto      = s.memAuto;
+  syncToggles();
+
+  if (s.systemPrompt) {
+    systemPrompt = s.systemPrompt;
+    document.getElementById('sys-prompt').value = systemPrompt;
+  }
+  sessionTokens = s.sessionTokens || 0;
+  sessionThinks = s.sessionThinks || 0;
+
+  if (Array.isArray(s.history) && s.history.length) {
+    history = s.history;
+    for (const m of history) {
+      if (m.role === 'user') addUserBubble(m.content, { animate: false, imgCount: m.imgCount });
+      else if (m.role === 'assistant') addAssistantStatic(m);
+    }
+    showToast('Conversa anterior restaurada');
+  } else {
+    renderWelcome();
+  }
+  updateStats();
+}
+
+function setSlider(id, valId, v) {
+  document.getElementById(id).value = v;
+  document.getElementById(valId).textContent = v;
+}
+function syncToggles() {
+  document.getElementById('tog-thinking').classList.toggle('on', showThinking);
+  document.getElementById('tog-streaming').classList.toggle('on', streaming);
+  document.getElementById('tog-md').classList.toggle('on', renderMd);
+  document.getElementById('tog-mem').classList.toggle('on', memAuto);
+}
+
+// ── SIDEBAR ───────────────────────────────────────
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+}
+
+// ── SELETOR / TEMA DE MODELO ──────────────────────
+function applyModelUI(modelKey) {
+  const cfg = modelCfg(modelKey);
+  document.body.dataset.theme = cfg.theme;
+  document.getElementById('logo-icon').textContent  = cfg.icon;
+  document.getElementById('logo-name').textContent  = cfg.name;
+  document.getElementById('logo-model').textContent = cfg.provider;
+  document.getElementById('topbar-title').innerHTML =
+    `${cfg.name} <span class="topbar-sub">· ${cfg.provider}</span>`;
+  document.getElementById('sidebar-footer').textContent =
+    `Ollama · ${modelKey} · SSD externo`;
+  loadCaps(modelKey);
+}
+
+// Capacidades reais do modelo (via /api/show): thinking, visão, ferramentas, contexto máximo
+async function loadCaps(key) {
+  let c = capsCache[key];
+  if (!c) {
+    try {
+      const r = await fetch(BASE + '/api/show', { method: 'POST', body: JSON.stringify({ model: key }), signal: AbortSignal.timeout(4000) });
+      if (!r.ok) throw 0;
+      const j = await r.json();
+      const info = j.model_info || {};
+      const ctxKey = Object.keys(info).find(k => k.endsWith('.context_length'));
+      c = { caps: j.capabilities || [], ctx: ctxKey ? info[ctxKey] : null,
+            params: j.details?.parameter_size, quant: j.details?.quantization_level };
+      capsCache[key] = c;
+    } catch { c = null; }
+  }
+  if (key !== currentModel) return;
+  const box = document.getElementById('caps');
+  const has = x => c && c.caps.includes(x);
+  if (!c) { box.innerHTML = ''; }
+  else {
+    const tag = (on, t) => `<span class="cap ${on ? '' : 'off'}">${t}</span>`;
+    box.innerHTML = tag(has('thinking'), 'raciocínio') + tag(has('vision'), 'visão') + tag(has('tools'), 'ferramentas') +
+      (c.ctx ? `<span class="cap">ctx máx ${Math.round(c.ctx / 1024)}k</span>` : '') +
+      (c.params ? `<span class="cap">${c.params} · ${c.quant || ''}</span>` : '');
+  }
+  // toggle thinking só se o modelo suportar
+  const tt = document.getElementById('tog-thinking');
+  const noThink = c && !has('thinking');
+  tt.classList.toggle('disabled', !!noThink);
+  document.getElementById('think-hint').textContent = noThink
+    ? 'Este modelo não tem modo de raciocínio.'
+    : (key.startsWith('lfm') ? 'LFM2.5: desligar pode não economizar (o raciocínio é embutido no modelo).' : 'Desligar deixa respostas simples bem mais rápidas.');
+  // anexar imagens só em modelos com visão
+  document.getElementById('attach-btn').classList.toggle('show', has('vision'));
+  if (!has('vision') && pendingImgs.length) { pendingImgs = []; renderThumbs(); }
+}
+
+function switchModel(modelKey) {
+  currentModel = modelKey;
+  const cfg = modelCfg(modelKey);
+  applyModelUI(modelKey);
+
+  setSlider('rng-temp',   'val-temp',   cfg.defaultTemp);
+  setSlider('rng-maxtok', 'val-maxtok', cfg.defaultMaxTok);
+  setSlider('rng-topk', 'val-topk', cfg.defaultTopK);
+  setSlider('rng-topp', 'val-topp', cfg.defaultTopP);
+  setSlider('rng-rep',  'val-rep',  cfg.defaultRep);
+
+  // A conversa continua com o novo modelo (troque livremente); ⌘K limpa.
+  saveState();
+  if (!history.length) renderWelcome();
+  const loaded = (SRV?.loaded || []).some(m => m.name === modelKey);
+  showToast(`Modelo: ${cfg.name}` + (SRV?.ollama?.up && !loaded ? ' · será carregado do SSD na 1ª mensagem' : ''));
+}
+
+function ensureOption(key) {
+  const sel = document.getElementById('model-select');
+  if (![...sel.options].some(o => o.value === key)) {
+    const o = document.createElement('option');
+    const cfg = modelCfg(key);
+    o.value = key;
+    o.textContent = `${cfg.icon} ${cfg.name}`;
+    sel.appendChild(o);
+  }
+}
+
+// Detecta modelos instalados via /api/tags
+async function fetchModels() {
+  try {
+    const r = await fetch(BASE + '/api/tags', { signal: AbortSignal.timeout(2500) });
+    if (!r.ok) return;
+    const j = await r.json();
+    const installed = new Set();
+    for (const m of (j.models || [])) {
+      const key = m.name.replace(/:latest$/, '');
+      installed.add(key); installed.add(m.name);
+      ensureOption(key);
+    }
+    // sinaliza modelos configurados mas não instalados
+    const sel = document.getElementById('model-select');
+    for (const o of sel.options) {
+      o.textContent = o.textContent.replace(/ ⚠︎.*$/, '');
+      if (!installed.has(o.value)) o.textContent += ' ⚠︎ não instalado';
+      o.disabled = false;
+    }
+  } catch { /* Ollama offline — o status dot já reporta */ }
+}
+
+// ── TOGGLES ───────────────────────────────────────
+function initToggle(id, getter, setter) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', () => {
+    const v = !getter();
+    setter(v);
+    el.classList.toggle('on', v);
+    saveState();
+  });
+}
+initToggle('tog-thinking',  () => showThinking, v => { showThinking = v; });
+initToggle('tog-streaming', () => streaming,    v => { streaming = v; });
+initToggle('tog-md',        () => renderMd,     v => { renderMd = v; });
+initToggle('tog-mem',       () => memAuto,      v => { memAuto = v; });
+
+// ── SLIDERS ───────────────────────────────────────
+function bindSlider(id, valId) {
+  const s = document.getElementById(id);
+  const v = document.getElementById(valId);
+  s.addEventListener('input',  () => { v.textContent = s.value; });
+  s.addEventListener('change', saveState);
+}
+bindSlider('rng-temp',   'val-temp');
+bindSlider('rng-maxtok', 'val-maxtok');
+bindSlider('rng-topk',   'val-topk');
+bindSlider('rng-topp',   'val-topp');
+bindSlider('rng-rep',    'val-rep');
+bindSlider('rng-ctx',    'val-ctx');
+function getTemp()   { return parseFloat(document.getElementById('rng-temp').value); }
+function getMaxTok() { return parseInt(document.getElementById('rng-maxtok').value); }
+function getTopK()   { return parseInt(document.getElementById('rng-topk').value); }
+function getTopP()   { return parseFloat(document.getElementById('rng-topp').value); }
+function getRepPen() { return parseFloat(document.getElementById('rng-rep').value); }
+function getNumCtx() { return parseInt(document.getElementById('rng-ctx').value); }
+
+// ── PRESETS DE SAMPLING ───────────────────────────
+const PRESETS = {
+  preciso:  { temp: 0.3,  topp: 0.8,  topk: 20 },
+  criativo: { temp: 0.95, topp: 0.95, topk: 60 }
+};
+function applyPreset(name) {
+  const cfg = modelCfg(currentModel);
+  const p = PRESETS[name];
+  if (!p) {  // padrão = recomendados do fabricante
+    setSlider('rng-temp', 'val-temp', cfg.defaultTemp);
+    setSlider('rng-topp', 'val-topp', cfg.defaultTopP);
+    setSlider('rng-topk', 'val-topk', cfg.defaultTopK);
+    setSlider('rng-rep',  'val-rep',  cfg.defaultRep);
+  } else {
+    setSlider('rng-temp', 'val-temp', p.temp);
+    setSlider('rng-topp', 'val-topp', p.topp);
+    setSlider('rng-topk', 'val-topk', p.topk);
+  }
+  saveState();
+  showToast('Preset: ' + name.charAt(0).toUpperCase() + name.slice(1));
+}
+function toggleAdv() {
+  const d = document.getElementById('adv-params');
+  const a = document.getElementById('adv-arrow');
+  const open = d.style.display === 'none';
+  d.style.display = open ? 'block' : 'none';
+  a.classList.toggle('open', open);
+}
+
+// ── TEXTAREA AUTO-GROW ───────────────────────────
+const promptEl = document.getElementById('prompt');
+promptEl.addEventListener('input', () => {
+  promptEl.style.height = 'auto';
+  promptEl.style.height = Math.min(promptEl.scrollHeight, 180) + 'px';
+  document.getElementById('char-count').textContent = promptEl.value.length + ' chars';
+});
+promptEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// ── ATALHOS GLOBAIS ───────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('dash').classList.contains('open')) { closeDash(); return; }
+    if (generating) stopGeneration();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); toggleDash(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); clearChat(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); exportChat(); }
+});
+
+// ── SYSTEM PROMPT ─────────────────────────────────
+function applySystemPrompt() {
+  systemPrompt = document.getElementById('sys-prompt').value;
+  saveState();
+  showToast('System prompt atualizado');
+}
+
+// ── QUICK PROMPTS / WELCOME ───────────────────────
+function quickPrompt(el) {
+  promptEl.value = el.textContent;
+  promptEl.dispatchEvent(new Event('input'));
+  sendMessage();
+}
+
+function renderWelcome(sub) {
+  const cfg = modelCfg(currentModel);
+  const prompts = QUICK_PROMPTS.map(p => `<div class="quick-btn" onclick="quickPrompt(this)">${p}</div>`).join('');
+  document.getElementById('messages').innerHTML = `
+    <div id="welcome">
+      <div class="orb-wrap">
+        <div class="orb-halo"></div>
+        <div class="orb-ring"></div>
+        <div class="orb-ring r2"></div>
+        <div class="orb-core"></div>
+      </div>
+      <div class="welcome-title">${cfg.name} · DostoLab</div>
+      <div class="welcome-sub">${sub || ('Rodando 100% local, direto do SSD externo, na GPU do M4. ' + (cfg.note || ''))}</div>
+      <div class="quick-prompts">${prompts}</div>
+      <div class="tip-box" id="welcome-tip" onclick="nextTip('welcome-tip')" title="Clique para outra dica"></div>
+    </div>`;
+  nextTip('welcome-tip');
+}
+
+// ── LATEX RENDERER (KaTeX) ───────────────────────
+function renderLatex(expr, display) {
+  if (typeof katex === 'undefined') return escHtml(display ? `$$${expr}$$` : `$${expr}$`);
+  try {
+    return katex.renderToString(expr, { displayMode: display, throwOnError: false, output: 'html' });
+  } catch { return escHtml(expr); }
+}
+
+// ── MARKDOWN RENDERER ────────────────────────────
+function renderMarkdown(text) {
+  if (!renderMd) return escHtml(text).replace(/\n/g, '<br>');
+
+  const mathSlots = [];
+  const PLACEHOLDER = '\x02MATH_';
+
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => {
+    const i = mathSlots.length;
+    mathSlots.push(`<div class="math-display">${renderLatex(expr.trim(), true)}</div>`);
+    return `${PLACEHOLDER}${i}\x03`;
+  });
+  text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => {
+    const i = mathSlots.length;
+    mathSlots.push(`<div class="math-display">${renderLatex(expr.trim(), true)}</div>`);
+    return `${PLACEHOLDER}${i}\x03`;
+  });
+  text = text.replace(/\\\((.+?)\\\)/g, (_, expr) => {
+    const i = mathSlots.length;
+    mathSlots.push(`<span class="math-inline">${renderLatex(expr.trim(), false)}</span>`);
+    return `${PLACEHOLDER}${i}\x03`;
+  });
+  text = text.replace(/\$([^\$\n]+?)\$/g, (_, expr) => {
+    const i = mathSlots.length;
+    mathSlots.push(`<span class="math-inline">${renderLatex(expr.trim(), false)}</span>`);
+    return `${PLACEHOLDER}${i}\x03`;
+  });
+
+  let h = escHtml(text);
+  h = h.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+    `<div class="codeblock"><div class="code-head"><span class="code-lang">${lang || 'código'}</span><button class="code-copy">⎘ copiar</button></div><pre><code class="language-${lang || 'plaintext'}">${code.trimEnd()}</code></pre></div>`);
+  h = h.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  h = h.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  h = h.replace(/^## (.+)$/gm,  '<h2>$1</h2>');
+  h = h.replace(/^# (.+)$/gm,   '<h1>$1</h1>');
+  h = h.replace(/^---+$/gm, '<hr>');
+  h = h.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  h = h.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  h = h.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+  h = h.replace(/(\|.+\|\n\|[-| :]+\|\n(?:\|.+\|\n?)+)/g, match => {
+    const rows   = match.trim().split('\n');
+    const header = rows[0].split('|').filter(c => c.trim());
+    const body   = rows.slice(2);
+    const th = header.map(c => `<th>${c.trim()}</th>`).join('');
+    const tr = body.map(r =>
+      '<tr>' + r.split('|').filter(c => c.trim()).map(c => `<td>${c.trim()}</td>`).join('') + '</tr>'
+    ).join('');
+    return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+  });
+  h = h.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>');
+  h = h.replace(/^[\-\*] (.+)$/gm,  '<li>$1</li>');
+  h = h.replace(/(<li>[\s\S]+?<\/li>)/g, '<ul>$1</ul>');
+  h = h.replace(/\n\n+/g, '</p><p>');
+  h = '<p>' + h + '</p>';
+  h = h.replace(/<p>\s*(<(?:pre|ul|ol|h[1-3]|hr|table|blockquote|div))/g, '$1');
+  h = h.replace(/(<\/(?:pre|ul|ol|h[1-3]|hr|table|blockquote|div)>)\s*<\/p>/g, '$1');
+  h = h.replace(/\n/g, '<br>');
+
+  if (mathSlots.length > 0) {
+    h = h.replace(/\x02MATH_(\d+)\x03/g, (_, i) => mathSlots[parseInt(i)] || '');
+  }
+  return h;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Syntax highlighting (highlight.js) — aplicado só na finalização
+function applyHighlight(scope) {
+  if (typeof hljs === 'undefined') return;
+  scope.querySelectorAll('pre code').forEach(el => {
+    if (!el.dataset.hl) {
+      try { hljs.highlightElement(el); el.dataset.hl = '1'; } catch {}
+    }
+  });
+}
+
+// ── FALLBACK: <think>...</think> no campo content ─
+function extractThinkTags(raw) {
+  const start = raw.indexOf('<think>');
+  if (start === -1) return { thinking: '', content: raw };
+  const end = raw.indexOf('</think>');
+  if (end === -1) return { thinking: raw.slice(start + 7), content: '', incomplete: true };
+  return { thinking: raw.slice(start + 7, end).trim(), content: raw.slice(end + 8).trimStart() };
+}
+
+// ── UTILITÁRIOS ───────────────────────────────────
+function fmtTime() {
+  return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function updateStats() {
+  document.getElementById('s-msgs').textContent   = history.length;
+  document.getElementById('s-tokens').textContent = sessionTokens;
+  document.getElementById('s-thinks').textContent = sessionThinks;
+}
+function scrollDown() {
+  const m = document.getElementById('messages');
+  m.scrollTop = m.scrollHeight;
+}
+
+// ── BUBBLES ───────────────────────────────────────
+const COPY_BTN = '<button class="copy-btn" title="Copiar">⎘</button>';
+
+function addUserBubble(text, opts = {}) {
+  const imgs = opts.images || [];
+  const imgHTML = imgs.length ? `<div class="msg-imgs">${imgs.map(b => `<img src="data:image/*;base64,${b}">`).join('')}</div>`
+                : (opts.imgCount ? `<div class="img-note">🖼 ${opts.imgCount} imagem(ns) enviada(s) — não ficam salvas após recarregar</div>` : '');
+  document.getElementById('welcome')?.remove();
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  if (opts.animate === false) div.style.animation = 'none';
+  div.innerHTML = `
+    <div class="msg-header">
+      <div class="msg-avatar">👤</div>
+      <span class="msg-role">Você</span>
+      <span class="msg-time">${fmtTime()}</span>
+    </div>
+    <div class="msg-body">
+      ${imgHTML}${renderMarkdown(text)}
+      ${COPY_BTN}
+    </div>`;
+  document.getElementById('messages').appendChild(div);
+  div.querySelector('.msg-body').dataset.rawText = text;
+  applyHighlight(div);
+  scrollDown();
+}
+
+function metaHTML(meta) {
+  if (!meta) return '';
+  const parts = [];
+  if (meta.elapsed) parts.push(`⏱ ${meta.elapsed}s`);
+  if (meta.tokens)  parts.push(`~${meta.tokens} tok`);
+  if (meta.tps)     parts.push(`${meta.tps} tok/s`);
+  if (meta.load && meta.load >= 0.5) parts.push(`💾 carregou do SSD em ${meta.load}s`);
+  return `<div class="msg-meta">${parts.map(p => `<span>${p}</span>`).join('<span>·</span>')}
+    <button class="regen-btn" onclick="regenerate()" title="Gerar nova resposta">↻ regenerar</button></div>`;
+}
+
+function buildAssistantHeader(cfg) {
+  return `
+    <div class="msg-header">
+      <div class="msg-avatar">${cfg.icon}</div>
+      <span class="msg-role">${cfg.name}</span>
+      <span class="msg-time">${fmtTime()}</span>
+    </div>`;
+}
+
+function addAssistantBubble() {
+  document.getElementById('welcome')?.remove();
+  const cfg = modelCfg(currentModel);
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  div.innerHTML = buildAssistantHeader(cfg) + `
+    <div class="think-ph"></div>
+    <div class="msg-body"><span class="gen-status"><span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="gen-time">0.0s</span></span>${COPY_BTN}</div>`;
+  document.getElementById('messages').appendChild(div);
+  scrollDown();
+  return { msgEl: div, bodyEl: div.querySelector('.msg-body'), thinkPhEl: div.querySelector('.think-ph') };
+}
+
+// Bubble estático para restaurar histórico salvo
+function addAssistantStatic(m) {
+  document.getElementById('welcome')?.remove();
+  const cfg = modelCfg(m.meta?.model || currentModel);
+  const div = document.createElement('div');
+  div.className = 'msg assistant';
+  div.style.animation = 'none';
+  div.innerHTML = buildAssistantHeader(cfg) + `
+    <div class="think-ph"></div>
+    <div class="msg-body">${renderMarkdown(m.content)}${COPY_BTN}</div>` + metaHTML(m.meta);
+  document.getElementById('messages').appendChild(div);
+  div.querySelector('.msg-body').dataset.rawText = m.content;
+  if (m.thinking && showThinking) {
+    insertThinkBlock(div.querySelector('.think-ph'), m.thinking, Math.round(m.thinking.length / 4), { count: false });
+  }
+  applyHighlight(div);
+  scrollDown();
+}
+
+function showThinkLive(thinkPhEl) {
+  if (!showThinking || !thinkPhEl) return;
+  thinkPhEl.innerHTML = `<div class="think-live"><span class="think-live-dot"></span>Pensando<span class="gen-time">0.0s</span></div>`;
+}
+
+function insertThinkBlock(thinkPhEl, thinking, tokenCount, opts = {}) {
+  if (!showThinking || !thinking.trim() || !thinkPhEl) {
+    if (thinkPhEl) thinkPhEl.innerHTML = '';
+    return;
+  }
+  const id  = 'tc-' + Date.now() + '-' + Math.floor(Math.random() * 1e4);
+  const div = document.createElement('div');
+  div.className = 'think-block';
+  div.innerHTML = `
+    <div class="think-toggle" onclick="toggleThink('${id}')">
+      <span class="think-arrow" id="arr-${id}">▶</span>
+      <span>💭 Pensamento interno</span>
+      <span class="think-tokens">${tokenCount} tokens</span>
+    </div>
+    <div class="think-content" id="${id}">${escHtml(thinking)}</div>`;
+  thinkPhEl.replaceWith(div);
+  if (opts.count !== false) sessionThinks++;
+}
+
+function toggleThink(id) {
+  document.getElementById(id).classList.toggle('open');
+  document.getElementById('arr-' + id).classList.toggle('open');
+}
+
+function finalizeAssistantBubble(msgEl, bodyEl, thinkPhEl, text, thinking, meta) {
+  if (!bodyEl) return;
+  bodyEl.innerHTML       = renderMarkdown(text) + COPY_BTN;
+  bodyEl.dataset.rawText = text;
+  if (thinking) insertThinkBlock(thinkPhEl, thinking, Math.round(thinking.length / 4));
+  else if (thinkPhEl) thinkPhEl.innerHTML = '';
+  if (meta) {
+    msgEl?.insertAdjacentHTML('beforeend', metaHTML(meta));
+    document.getElementById('s-last').textContent = meta.elapsed ? meta.elapsed + 's' : '—';
+    document.getElementById('s-tps').textContent  = meta.tps ? meta.tps + ' tok/s' : '—';
+    if (meta.ctxUsed) {
+      const el = document.getElementById('s-ctx');
+      const used = meta.ctxUsed + (meta.tokens || 0), pct = used / getNumCtx();
+      el.textContent = `${used} / ${getNumCtx()} (${Math.round(pct * 100)}%)`;
+      el.classList.toggle('ctx-warn', pct > 0.8);
+      if (pct > 0.85) showToast('Contexto quase cheio: limpe a conversa (⌘K) ou aumente num_ctx', 4500);
+    }
+  }
+  applyHighlight(msgEl || bodyEl);
+  scrollDown();
+}
+
+// ── TIMER AO VIVO ─────────────────────────────────
+function startGenTimer(t0) {
+  stopGenTimer();
+  genTimer = setInterval(() => {
+    const s = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+    document.querySelectorAll('.gen-time').forEach(el => { el.textContent = s; });
+  }, 150);
+}
+function stopGenTimer() {
+  if (genTimer) { clearInterval(genTimer); genTimer = null; }
+}
+
+// ── SEND / GENERATE ──────────────────────────────
+async function sendMessage() {
+  const text = promptEl.value.trim();
+  if (!text || generating) return;
+
+  // /lembrar texto → grava direto na memória, sem chamar o modelo
+  const lm = text.match(/^\/(lembrar|lembre|memorizar)\s+([\s\S]+)/i);
+  if (lm) {
+    promptEl.value = ''; promptEl.dispatchEvent(new Event('input'));
+    const r = await memAdd([lm[2].trim()], 'manual');
+    showToast(r?.added?.length ? '🧠 Anotado na memória' : 'Já estava na memória');
+    return;
+  }
+
+  promptEl.value = '';
+  promptEl.style.height = 'auto';
+  document.getElementById('char-count').textContent = '0 chars';
+
+  const imgs = pendingImgs.slice();
+  pendingImgs = []; renderThumbs();
+  addUserBubble(text, { images: imgs });
+  history.push(imgs.length ? { role: 'user', content: text, images: imgs } : { role: 'user', content: text });
+  saveState();
+  // Ollama parado? inicia sozinho antes de gerar
+  if (!(await ollamaUp()) && ctlOnline) {
+    showToast('Ollama parado — iniciando do SSD...');
+    const r = await ctl('start', null, { quiet: true });
+    if (!r?.ok) { /* runGeneration mostrará o erro */ }
+  }
+  await runGeneration();
+}
+
+async function ollamaUp() {
+  try { return (await fetch(BASE + '/api/version', { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; }
+}
+
+async function regenerate() {
+  if (generating) return;
+  while (history.length && history[history.length - 1].role === 'assistant') history.pop();
+  if (!history.length || history[history.length - 1].role !== 'user') return;
+  const bubbles = document.querySelectorAll('#messages .msg.assistant');
+  bubbles[bubbles.length - 1]?.remove();
+  saveState();
+  showToast('Regenerando resposta...');
+  await runGeneration();
+}
+
+async function runGeneration() {
+  if (memCtrl) memCtrl.abort();   // cancela anotação pendente: a resposta tem prioridade
+  generating = true;
+  document.getElementById('send-btn').disabled = true;
+  document.getElementById('stop-btn').style.display = 'flex';
+
+  const messages = [{ role: 'system', content: buildSystem() },
+                    ...history.map(m => m.images ? { role: m.role, content: m.content, images: m.images }
+                                                  : { role: m.role, content: m.content })];
+  const { msgEl, bodyEl, thinkPhEl } = addAssistantBubble();
+  const t0 = Date.now();
+  startGenTimer(t0);
+  // Modelo ainda não está na RAM? avisa que está lendo do SSD
+  const isLoaded = (SRV?.loaded || []).some(m => m.name === currentModel);
+  if (SRV && !isLoaded) {
+    const st = bodyEl.querySelector('.gen-status');
+    st?.insertAdjacentHTML('beforeend', '<span style="margin-left:10px;color:var(--amber);font-size:11px;font-family:var(--mono)">💾 carregando modelo do SSD…</span>');
+  }
+
+  try {
+    abortCtrl = new AbortController();
+    const payload = {
+      model:      currentModel,
+      messages,
+      stream:     streaming,
+      // keep_alive vem do config.env (OLLAMA_KEEP_ALIVE) — ajustável no Painel
+      options: {
+        temperature:    getTemp(),
+        num_predict:    getMaxTok(),
+        num_ctx:        getNumCtx(),
+        top_k:          getTopK(),
+        top_p:          getTopP(),
+        repeat_penalty: getRepPen()
+      }
+    };
+    // think real: desligado economiza tokens/tempo (não apenas esconde)
+    if (!noThinkModels.has(currentModel)) payload.think = showThinking;
+
+    const doFetch = () => fetch(API(), {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+      signal:  abortCtrl.signal
+    });
+
+    let resp = await doFetch();
+
+    // Fallback: modelo não suporta o parâmetro think → reenviar sem ele
+    if (!resp.ok && resp.status === 400 && 'think' in payload) {
+      const errText = await resp.text();
+      if (/think/i.test(errText)) {
+        noThinkModels.add(currentModel);
+        delete payload.think;
+        resp = await doFetch();
+      } else {
+        throw new Error(`HTTP 400: ${errText}`);
+      }
+    }
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+
+    let fullContent  = '';
+    let fullThinking = '';
+    let finalStats   = null;
+
+    if (streaming) {
+      // ── STREAMING (NDJSON da API nativa) ─────────
+      const reader = resp.body.getReader();
+      const dec    = new TextDecoder();
+      let buf      = '';
+      let thinkingStarted = false;
+
+      // Fallback <think> tags no content
+      let rawBuf    = '';
+      let inThink   = false;
+      let pastThink = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          let j;
+          try { j = JSON.parse(line); } catch { continue; }
+          if (j.error) throw new Error(typeof j.error === 'string' ? j.error : JSON.stringify(j.error));
+          if (j.done) finalStats = j;
+          const m = j.message;
+          if (!m) continue;
+
+          // Pensamento via message.thinking (API nativa)
+          const th = m.thinking || m.reasoning;
+          if (th) {
+            fullThinking += th;
+            if (!thinkingStarted) {
+              thinkingStarted = true;
+              showThinkLive(thinkPhEl);
+            }
+          }
+
+          const c = m.content;
+          if (!c) continue;
+
+          // Fallback: <think> tags no content (formato legado)
+          if (!pastThink && !thinkingStarted) {
+            rawBuf += c;
+
+            if (!inThink && rawBuf.trimStart().startsWith('<think>')) {
+              inThink = true;
+              showThinkLive(thinkPhEl);
+              continue;
+            }
+            if (inThink) {
+              const endIdx = rawBuf.indexOf('</think>');
+              if (endIdx !== -1) {
+                fullThinking = rawBuf.slice(rawBuf.indexOf('<think>') + 7, endIdx).trim();
+                fullContent  = rawBuf.slice(endIdx + 8).trimStart();
+                pastThink    = true; inThink = false;
+                if (fullContent) {
+                  bodyEl.innerHTML = renderMarkdown(fullContent) + '<span class="cursor"></span>' + COPY_BTN;
+                  scrollDown();
+                }
+              }
+              continue;
+            } else if (!rawBuf.trimStart().startsWith('<think>') && rawBuf.length > 0) {
+              pastThink   = true;
+              fullContent = rawBuf;
+              bodyEl.innerHTML = renderMarkdown(fullContent) + '<span class="cursor"></span>' + COPY_BTN;
+              bodyEl.dataset.rawText = fullContent;
+              scrollDown();
+            }
+            continue;
+          }
+
+          // Conteúdo normal
+          fullContent += c;
+          bodyEl.innerHTML = renderMarkdown(fullContent) + '<span class="cursor"></span>' + COPY_BTN;
+          bodyEl.dataset.rawText = fullContent;
+          scrollDown();
+        }
+      }
+
+      // Se terminou com <think> sem fechar
+      if (inThink && rawBuf.trim()) {
+        const parsed = extractThinkTags(rawBuf);
+        fullThinking = parsed.thinking;
+        fullContent  = parsed.content || rawBuf;
+      }
+
+    } else {
+      // ── NÃO-STREAMING ────────────────────────────
+      const j = await resp.json();
+      finalStats = j;
+      const msg  = j.message;
+
+      fullThinking = msg?.thinking || msg?.reasoning || '';
+      fullContent  = msg?.content  || '';
+
+      if (!fullThinking && fullContent.includes('<think>')) {
+        const parsed = extractThinkTags(fullContent);
+        fullThinking = parsed.thinking;
+        fullContent  = parsed.content || fullContent;
+      }
+    }
+
+    const elapsedNum = (Date.now() - t0) / 1000;
+    const estTokens  = Math.round((fullContent.length + fullThinking.length) / 4);
+    const evalCount  = finalStats?.eval_count;            // tokens reais gerados
+    const evalDur    = finalStats?.eval_duration;         // nanossegundos
+    const meta = {
+      model:   currentModel,
+      elapsed: elapsedNum.toFixed(1),
+      tokens:  evalCount || estTokens,
+      tps:     (evalCount && evalDur) ? (evalCount / (evalDur / 1e9)).toFixed(1)
+               : (elapsedNum > 0 ? (estTokens / elapsedNum).toFixed(1) : '—'),
+      ctxUsed: finalStats?.prompt_eval_count || null,
+      load:    finalStats?.load_duration ? (finalStats.load_duration / 1e9).toFixed(1) : null
+    };
+
+    stopGenTimer();
+    finalizeAssistantBubble(msgEl, bodyEl, thinkPhEl, fullContent, fullThinking, meta);
+    history.push({ role: 'assistant', content: fullContent, thinking: fullThinking, meta });
+    sessionTokens += meta.tokens;
+    updateStats();
+    saveState();
+    if (finalStats?.done_reason === 'length') showToast('Resposta cortada pelo limite de Max tokens — aumente o slider', 4500);
+    refreshStatus();
+    const lastUser = [...history].reverse().find(m => m.role === 'user');
+    if (memAuto && fullContent && lastUser) memExtract(lastUser.content, fullContent, msgEl);
+
+  } catch (e) {
+    stopGenTimer();
+    if (e.name === 'AbortError') {
+      finalizeAssistantBubble(msgEl, bodyEl, thinkPhEl, '*[geração interrompida]*', '', null);
+    } else {
+      bodyEl.closest('.msg')?.classList.add('error');
+      const offline = /Failed to fetch|NetworkError|Load failed/i.test(e.message);
+      const notFound = /not found/i.test(e.message);
+      bodyEl.innerHTML = `<strong>${offline ? 'Ollama não está respondendo' : 'Erro do Ollama'}:</strong><br>${escHtml(e.message)}<br><br>
+        <small style="color:var(--muted)">${
+          offline ? 'Clique em <b>▶ Iniciar</b> na barra lateral (ou confira se o SSD está conectado) e use ↻ regenerar.'
+          : notFound ? `O modelo <code>${escHtml(currentModel)}</code> não está no SSD. Baixe em ⚙ Painel → Modelos.`
+          : 'Veja ⚙ Painel → Logs para detalhes.'}</small>`;
+    }
+  } finally {
+    abortCtrl  = null;
+    generating = false;
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('stop-btn').style.display = 'none';
+    bodyEl.querySelector('.cursor')?.remove();
+    bodyEl.querySelector('.gen-status')?.remove();
+  }
+}
+
+// ── STOP ─────────────────────────────────────────
+function stopGeneration() {
+  if (abortCtrl) abortCtrl.abort();
+}
+
+// ── CLEAR ─────────────────────────────────────────
+function clearChat() {
+  if (memCtrl) memCtrl.abort();
+  memClear(true);
+  history = [];
+  pendingImgs = []; renderThumbs();
+  sessionTokens = 0;
+  sessionThinks = 0;
+  updateStats();
+  document.getElementById('s-last').textContent = '—';
+  document.getElementById('s-tps').textContent  = '—';
+  document.getElementById('s-ctx').textContent  = '—';
+  saveState();
+  renderWelcome('Conversa limpa. Pronto para começar.');
+}
+
+// ── EXPORT (.md) ─────────────────────────────────
+function exportChat() {
+  if (!history.length) { showToast('Nada para exportar'); return; }
+  const lines = history.map(m => {
+    if (m.role === 'user') return `## 👤 Você\n\n${m.content}\n`;
+    const cfg = modelCfg(m.meta?.model || currentModel);
+    let s = `## ${cfg.icon} ${cfg.name}`;
+    if (m.meta?.elapsed) s += ` *(${m.meta.elapsed}s · ${m.meta.tps} tok/s)*`;
+    s += '\n\n';
+    if (m.thinking) s += `<details><summary>💭 Pensamento interno</summary>\n\n${m.thinking}\n\n</details>\n\n`;
+    s += m.content + '\n';
+    return s;
+  }).join('\n---\n\n');
+  const head = `# DostoLab · Conversa exportada\n\n*${new Date().toLocaleString('pt-BR')} · modelo: ${currentModel}*\n\n---\n\n`;
+  const blob = new Blob([head + lines], { type: 'text/markdown' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `dostolab-chat-${new Date().toISOString().slice(0,10)}.md`;
+  a.click();
+  showToast('Conversa exportada (.md)');
+}
+
+// ── COPY (mensagens e blocos de código) ──────────
+document.getElementById('messages').addEventListener('click', e => {
+  if (e.target.classList.contains('copy-btn')) {
+    const body = e.target.closest('.msg-body');
+    const text = body?.dataset.rawText || '';
+    if (text) copyText(text);
+    return;
+  }
+  if (e.target.classList.contains('code-copy')) {
+    const code = e.target.closest('.codeblock')?.querySelector('pre code');
+    if (code) copyText(code.textContent);
+  }
+});
+function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('Copiado!')).catch(() => fallbackCopy(text));
+  } else { fallbackCopy(text); }
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { document.execCommand('copy'); showToast('Copiado!'); } catch {}
+  document.body.removeChild(ta);
+}
+
+// ── TOAST ─────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg, ms = 2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+// ══ CONTROLE DO SERVIDOR (painel.py) ══════════════════════════
+function fmtBytes(b) {
+  if (!b && b !== 0) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(b >= 100 || i < 2 ? 0 : 1) + ' ' + u[i];
+}
+function fmtDur(sec) {
+  if (sec == null) return '—';
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) return Math.floor(sec / 60) + ' min';
+  return Math.floor(sec / 3600) + 'h ' + Math.floor(sec % 3600 / 60) + 'min';
+}
+function untilStr(iso) {
+  if (!iso) return '';
+  const d = (new Date(iso) - Date.now()) / 1000;
+  if (d > 3e7) return 'fica na memória (keep-alive infinito)';
+  return d > 0 ? `sai da RAM em ${fmtDur(Math.round(d))} sem uso` : 'saindo da RAM';
+}
+
+const ACTION_TXT = {
+  start: 'Iniciando Ollama', stop: 'Parando Ollama', restart: 'Reiniciando Ollama',
+  unload: 'Liberando memória', warm: 'Carregando modelo do SSD', purge: 'Limpando cache do macOS (digite a senha)',
+  down: 'Encerrando tudo', eject: 'Ejetando SSD'
+};
+let busyAction = null;
+
+async function ctl(action, model, opts = {}) {
+  if (!ctlOnline) { showToast('Painel de controle offline — abra pelo app "HyperChat"', 4000); return null; }
+  if (busyAction) { showToast('Aguarde: ' + ACTION_TXT[busyAction]); return null; }
+  busyAction = action; renderStatus();
+  if (!opts.quiet) showToast(ACTION_TXT[action] + '...', 60000);
+  const t0 = Date.now();
+  try {
+    const r = await fetch(CTL + '/action', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DLab': '1' },
+      body: JSON.stringify({ action, model: model || undefined })
+    });
+    const j = await r.json();
+    if (action === 'down' || action === 'eject') {
+      document.body.innerHTML = `<div style="margin:auto;text-align:center;color:#9fb0c8;font-family:var(--sans);z-index:5;position:relative">
+        <div style="font-size:42px;margin-bottom:10px">${action === 'eject' ? '⏏' : '⏻'}</div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:6px">${action === 'eject' ? 'Tudo encerrado. O SSD está sendo ejetado.' : 'HyperChat encerrado.'}</div>
+        <div style="font-size:13px">${action === 'eject' ? 'Aguarde alguns segundos antes de desconectar o cabo.' : 'Para voltar, abra o app “HyperChat” no SSD.'} Pode fechar esta aba.</div></div>`;
+      return j;
+    }
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    showToast((j.ok ? '✓ ' : '✗ ') + (j.msg || '').split('\n').pop() + (action === 'warm' && j.ok ? '' : (j.ok ? ` (${secs}s)` : '')), j.ok ? 2600 : 5000);
+    if (action === 'start' || action === 'restart') { ollamaVersion = ''; Object.keys(capsCache).forEach(k => delete capsCache[k]); }
+    return j;
+  } catch (e) {
+    showToast('✗ Falha ao falar com o painel: ' + e.message, 5000);
+    return null;
+  } finally {
+    busyAction = null;
+    await refreshStatus();
+    if (action === 'start' || action === 'restart') { fetchModels(); loadCaps(currentModel); }
+  }
+}
+
+let ollamaVersion = '';
+async function refreshStatus() {
+  try {
+    const r = await fetch(CTL + '/status', { signal: AbortSignal.timeout(6000), cache: 'no-store' });
+    SRV = await r.json();
+    ctlOnline = true;
+    const host = SRV.config?.OLLAMA_HOST;
+    if (host) BASE = 'http://' + host;
+  } catch {
+    ctlOnline = false;
+    // sem painel.py: ainda tenta falar direto com o Ollama
+    const up = await ollamaUp();
+    SRV = up ? { ollama: { up: true }, loaded: [], installed: [], mem: null, disk: null, _direct: true } : null;
+  }
+  renderStatus();
+  if (document.getElementById('dash').classList.contains('open')) renderDash();
+}
+
+function renderStatus() {
+  const dot = document.getElementById('srv-dot'), label = document.getElementById('srv-label');
+  const up = !!SRV?.ollama?.up;
+  const loaded = SRV?.loaded || [];
+  if (busyAction) {
+    dot.className = 'status-dot busy';
+    label.innerHTML = `<span class="spin"></span> ${ACTION_TXT[busyAction]}…`;
+  } else if (!ctlOnline && !up) {
+    dot.className = 'status-dot offline';
+    label.textContent = 'Painel offline — abra o app HyperChat';
+  } else if (up) {
+    dot.className = 'status-dot online';
+    const v = SRV.ollama.version ? ` v${SRV.ollama.version}` : '';
+    label.textContent = loaded.length ? `Ollama${v} · ${loaded.map(m => m.name).join(', ')} na RAM` : `Ollama${v} · ativo · nenhum modelo na RAM`;
+  } else {
+    dot.className = 'status-dot offline';
+    label.textContent = SRV?.binary === false ? 'SSD desconectado?' : 'Ollama parado';
+  }
+  // botões
+  const dis = (id, v) => { const b = document.getElementById(id); if (b) b.disabled = v || !!busyAction || !ctlOnline; };
+  dis('b-start', up); dis('b-stop', !up); dis('b-restart', !up); dis('b-warm', !up); dis('b-unload', !up || !loaded.length);
+  document.querySelectorAll('.act[data-need]').forEach(b => {
+    b.disabled = !!busyAction || !ctlOnline || (b.dataset.need === 'up' ? !up : up);
+  });
+  // banner
+  const ban = document.getElementById('srv-banner');
+  ban.classList.toggle('show', !up && !busyAction);
+  document.getElementById('srv-banner-txt').textContent = !ctlOnline
+    ? 'Painel de controle offline. Abra o app “HyperChat” no SSD (ou rode scripts/dlab.sh abrir).'
+    : (SRV?.binary === false ? 'Ollama não encontrado — o SSD está conectado?' : 'Ollama parado. Ao enviar uma mensagem ele inicia sozinho, ou clique:');
+  ban.querySelector('button').style.display = ctlOnline ? '' : 'none';
+  // memória
+  const mem = SRV?.mem;
+  if (mem) mem.ia = Math.max(mem.ollama_rss || 0, loaded.reduce((a, m) => a + (m.size || 0), 0));
+  if (mem && mem.total) {
+    const pu = Math.min(100, mem.used / mem.total * 100), po = Math.min(pu, mem.ia / mem.total * 100);
+    document.getElementById('mem-used').style.width = pu + '%';
+    document.getElementById('mem-oll').style.width = po + '%';
+    document.getElementById('mem-bar').classList.toggle('warn', (mem.free_pct ?? 100) < 20);
+    document.getElementById('mem-txt').textContent = `${fmtBytes(mem.used)} / ${fmtBytes(mem.total)}` + (mem.ia > 1e8 ? ` · IA ${fmtBytes(mem.ia)}` : '');
+  }
+}
+
+// ══ PAINEL (overlay) ══════════════════════════════════════════
+function openDash()   { document.getElementById('dash').classList.add('open'); renderDash(); refreshStatus(); }
+function closeDash()  { document.getElementById('dash').classList.remove('open'); promptEl.focus(); }
+function toggleDash() { document.getElementById('dash').classList.contains('open') ? closeDash() : openDash(); }
+document.querySelectorAll('.dash-tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.dash-tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.dash-pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t.dataset.tab));
+  if (t.dataset.tab === 'logs') loadLogs();
+  if (t.dataset.tab === 'ajustes') renderConfigForm();
+  if (t.dataset.tab === 'dicas') renderTips();
+}));
+
+function renderDash() {
+  const S = SRV || {};
+  const up = !!S.ollama?.up;
+  const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
+  set('dash-sub', S.disk ? `pasta ${escHtml(S.disk.root)}` : 'Ollama no SSD externo');
+  set('d-oll', up ? '<span class="status-dot online"></span> Ativo' : '<span class="status-dot offline"></span> Parado');
+  set('d-oll-sub', up ? `v${S.ollama.version || '?'} · ligado há ${fmtDur(S.ollama.uptime)}<br><code>${escHtml(S.ollama.url || BASE)}</code>`
+                      : (ctlOnline ? 'Clique em ▶ Iniciar Ollama.' : 'Painel offline.'));
+  const L = S.loaded || [];
+  set('d-loaded', L.length ? escHtml(L.map(m => m.name).join(', ')) : 'nenhum');
+  set('d-loaded-sub', L.length ? L.map(m => `${fmtBytes(m.size)} · ${m.size_vram >= m.size ? '100% GPU' : Math.round(m.size_vram / m.size * 100) + '% GPU'} · ctx ${m.context_length || '?'}<br>${untilStr(m.expires_at)}`).join('<br>')
+                                : 'Carrega sozinho na 1ª mensagem, ou use ⚡ Pré-carregar.');
+  set('d-warm-sub', `Carrega <strong>${escHtml(modelCfg(currentModel).name)}</strong> na RAM agora (1ª resposta instantânea).`);
+  const M = S.mem;
+  if (M && M.total) {
+    set('d-mem', `${fmtBytes(M.used)} <small style="font-size:12px;color:var(--muted);font-weight:500">de ${fmtBytes(M.total)}</small>`);
+    document.getElementById('d-mem-used').style.width = Math.min(100, M.used / M.total * 100) + '%';
+    document.getElementById('d-mem-oll').style.width = Math.min(100, (M.ia || 0) / M.total * 100) + '%';
+    document.getElementById('d-mem-bar').classList.toggle('warn', (M.free_pct ?? 100) < 20);
+    set('d-mem-sub', `Modelos na RAM: <b style="color:var(--amber)">${fmtBytes(M.ia || 0)}</b> · livre: ${M.free_pct ?? '?'}%` +
+      (M.swap_mb > 512 ? ` · <span class="ctx-warn">swap ${Math.round(M.swap_mb)} MB</span>` : ' · sem swap relevante') +
+      ((M.free_pct ?? 100) < 20 ? '<br><span class="ctx-warn">Memória apertada: feche apps ou use 🧹 Liberar memória.</span>' : ''));
+  }
+  const D = S.disk;
+  if (D) {
+    set('d-disk', `${fmtBytes(D.free)} <small style="font-size:12px;color:var(--muted);font-weight:500">livres</small>`);
+    document.getElementById('d-disk-bar').style.width = (D.used / D.total * 100) + '%';
+    set('d-disk-sub', `${escHtml(D.volume)} · ${fmtBytes(D.total)} total<br>modelos: ${fmtBytes(D.models)}`);
+  }
+  if (!document.getElementById('dash-tip').innerHTML) nextTip('dash-tip');
+  renderModels();
+  renderPull();
+}
+
+function renderModels() {
+  const S = SRV || {}, tb = document.getElementById('m-rows');
+  if (!S.ollama?.up) { tb.innerHTML = '<tr><td colspan="5" class="num">Ollama parado — inicie para listar os modelos.</td></tr>'; return; }
+  const loaded = new Set((S.loaded || []).map(m => m.name));
+  const rows = (S.installed || []).map(m => {
+    const n = escHtml(m.name), d = m.details || {}, isL = loaded.has(m.name), cur = m.name === currentModel;
+    return `<tr>
+      <td><b>${modelCfg(m.name).icon} ${n}</b>${cur ? ' <span class="cap">no chat</span>' : ''}</td>
+      <td class="num">${fmtBytes(m.size)}</td>
+      <td class="num">${escHtml(d.parameter_size || '')} · ${escHtml(d.quantization_level || '')} · ${escHtml(d.family || '')}</td>
+      <td>${isL ? '<span class="pill-live"><span class="status-dot online"></span>na RAM</span>' : '<span style="color:var(--faint);font-size:12px">no SSD</span>'}</td>
+      <td><div class="row-acts">
+        ${cur ? '' : `<button class="mini-btn" onclick="useModel('${n}')">Usar no chat</button>`}
+        ${isL ? `<button class="mini-btn" onclick="ctl('unload','${n}')">Descarregar</button>` : `<button class="mini-btn" onclick="ctl('warm','${n}')">⚡ Carregar</button>`}
+        <button class="mini-btn stop" onclick="confirmAct(this, () => delModel('${n}'), 'Apagar?')">🗑</button>
+      </div></td></tr>`;
+  });
+  tb.innerHTML = rows.join('') || '<tr><td colspan="5" class="num">Nenhum modelo no SSD ainda. Baixe abaixo.</td></tr>';
+}
+function useModel(n) { ensureOption(n); document.getElementById('model-select').value = n; switchModel(n); renderModels(); }
+async function delModel(n) {
+  const r = await fetch(CTL + '/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DLab': '1' }, body: JSON.stringify({ model: n }) });
+  const j = await r.json(); showToast((j.ok ? '✓ ' : '✗ ') + j.msg, 3000); refreshStatus(); fetchModels();
+}
+
+// Confirmação em 2 cliques (sem pop-up do navegador)
+function confirmAct(btn, fn, label) {
+  if (btn.classList.contains('confirm')) { btn.classList.remove('confirm'); btn.dataset.orig && (btn.innerHTML = btn.dataset.orig); fn(); return; }
+  btn.classList.add('confirm');
+  if (label) { btn.dataset.orig = btn.innerHTML; btn.innerHTML = label; }
+  else showToast('Clique de novo para confirmar', 2500);
+  setTimeout(() => { btn.classList.remove('confirm'); if (btn.dataset.orig) btn.innerHTML = btn.dataset.orig; }, 3000);
+}
+
+// ── Download de modelos ──────────────────────────
+function setPull(n) { document.getElementById('pull-name').value = n; }
+async function pullModel() {
+  const n = document.getElementById('pull-name').value.trim();
+  if (!n) { showToast('Digite o nome do modelo'); return; }
+  if (!SRV?.ollama?.up) { showToast('Inicie o Ollama primeiro'); return; }
+  const r = await fetch(CTL + '/pull', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DLab': '1' }, body: JSON.stringify({ model: n }) });
+  const j = await r.json(); showToast((j.ok ? '✓ ' : '✗ ') + j.msg, 3000);
+  refreshStatus();
+}
+let pullPoll = null;
+function renderPull() {
+  const P = SRV?.pull, box = document.getElementById('pull-box');
+  if (!P || !P.model) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const pct = P.total ? P.completed / P.total * 100 : 0;
+  document.getElementById('pull-bar').style.width = pct + '%';
+  document.getElementById('pull-txt').innerHTML = P.error ? `<span style="color:var(--red)">✗ ${escHtml(P.model)}: ${escHtml(P.error)}</span>`
+    : `${P.done ? '✓' : '<span class="spin"></span>'} <b>${escHtml(P.model)}</b> — ${escHtml(P.status)}${P.total ? ` · ${fmtBytes(P.completed)} / ${fmtBytes(P.total)} (${pct.toFixed(0)}%)` : ''}`;
+  if (!P.done && !pullPoll) pullPoll = setInterval(refreshStatus, 1500);
+  if (P.done && pullPoll) { clearInterval(pullPoll); pullPoll = null; fetchModels(); }
+}
+
+// ── Ajustes (config.env) ─────────────────────────
+const CFG_FIELDS = [
+  { k: 'OLLAMA_KEEP_ALIVE', label: 'Tempo na memória após uso', rec: '15m',
+    opts: [['5m', '5 min — libera RAM rápido'], ['15m', '15 min — recomendado'], ['30m', '30 min'], ['1h', '1 hora'], ['-1', 'Sempre (até parar)']],
+    desc: 'Depois desse tempo sem mensagens, o modelo sai da RAM sozinho. Recarregar do SSD leva alguns segundos.' },
+  { k: 'OLLAMA_CONTEXT_LENGTH', label: 'Contexto padrão do servidor', rec: '8192',
+    opts: [['4096', '4k — mínimo'], ['8192', '8k — recomendado (16 GB)'], ['16384', '16k'], ['32768', '32k — só se sobrar RAM']],
+    desc: 'Usado por apps que não informam <code>num_ctx</code>. O chat usa o slider “Contexto” da barra lateral.' },
+  { k: 'OLLAMA_FLASH_ATTENTION', label: 'Flash Attention', rec: '1',
+    opts: [['1', 'Ligado — recomendado'], ['0', 'Desligado']],
+    desc: 'Atenção otimizada no Metal: menos memória e mais velocidade em conversas longas. Necessário para o cache quantizado.' },
+  { k: 'OLLAMA_KV_CACHE_TYPE', label: 'Precisão do cache de contexto', rec: 'q8_0',
+    opts: [['q8_0', 'q8_0 — metade da RAM, sem perda perceptível'], ['f16', 'f16 — máxima fidelidade, mais RAM'], ['q4_0', 'q4_0 — 1/4 da RAM, perde qualidade']],
+    desc: 'Comprime a “memória da conversa”. Permite contextos maiores com a mesma RAM.' },
+  { k: 'OLLAMA_MAX_LOADED_MODELS', label: 'Modelos na RAM ao mesmo tempo', rec: '1',
+    opts: [['1', '1 — recomendado com 16 GB'], ['2', '2 — cuidado: LFM+Gemma ≈ 16 GB']],
+    desc: 'Com 1, trocar de modelo descarrega o anterior (evita swap, que deixa tudo lento).' },
+  { k: 'OLLAMA_NUM_PARALLEL', label: 'Pedidos simultâneos', rec: '1',
+    opts: [['1', '1 — recomendado (uso pessoal)'], ['2', '2'], ['4', '4']],
+    desc: 'Cada pedido paralelo reserva contexto extra na RAM. Para uso pessoal, 1 é o ideal.' }
+];
+function renderConfigForm() {
+  const c = SRV?.config || {};
+  document.getElementById('cfg-form').innerHTML = CFG_FIELDS.map(f => `
+    <div class="field">
+      <label>${f.label}</label>
+      <div class="desc">${f.desc}</div>
+      <select class="inp" id="cfg-${f.k}">${f.opts.map(([v, t]) => `<option value="${v}" ${String(c[f.k] ?? f.rec) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <code>${f.k}</code>
+    </div>`).join('');
+}
+function resetConfig() { CFG_FIELDS.forEach(f => { document.getElementById('cfg-' + f.k).value = f.rec; }); showToast('Valores recomendados aplicados no formulário — salve para gravar'); }
+async function saveConfig(restart) {
+  const config = {}; CFG_FIELDS.forEach(f => { config[f.k] = document.getElementById('cfg-' + f.k).value; });
+  if (restart) { busyAction = 'restart'; renderStatus(); showToast('Salvando e reiniciando...', 30000); }
+  try {
+    const r = await fetch(CTL + '/config', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DLab': '1' }, body: JSON.stringify({ config, restart }) });
+    const j = await r.json(); showToast((j.ok ? '✓ ' : '✗ ') + j.msg.split('\n').pop(), 3500);
+  } finally { busyAction = null; await refreshStatus(); renderConfigForm(); if (restart) { fetchModels(); loadCaps(currentModel); } }
+}
+
+// ── Logs ─────────────────────────────────────────
+async function loadLogs() {
+  const f = document.getElementById('log-src').value, box = document.getElementById('logbox');
+  try {
+    const j = await (await fetch(`${CTL}/logs?n=400&f=${f}`)).json();
+    box.textContent = j.lines.join('\n') || '(vazio)';
+    box.scrollTop = box.scrollHeight;
+  } catch { box.textContent = 'Painel offline.'; }
+}
+
+// ── Teste de velocidade ──────────────────────────
+async function runBench() {
+  const out = document.getElementById('bench-out');
+  const m = currentModel;
+  out.innerHTML = `<span class="spin"></span> Testando ${escHtml(m)} (carrega do SSD se necessário)...`;
+  try {
+    const r = await fetch(BASE + '/api/generate', { method: 'POST', body: JSON.stringify({
+      model: m, prompt: 'Escreva um parágrafo de 120 palavras sobre a história da computação.', stream: false, think: false,
+      options: { num_predict: 160, temperature: 0.2, num_ctx: getNumCtx() } }) });
+    if (!r.ok) throw new Error(await r.text());
+    const j = await r.json(), ns = 1e9;
+    const gen = j.eval_count / (j.eval_duration / ns), pp = j.prompt_eval_count / (j.prompt_eval_duration / ns);
+    out.innerHTML = `✓ <b>${escHtml(m)}</b> · geração <b style="color:var(--ac1)">${gen.toFixed(1)} tok/s</b> · leitura do prompt ${pp.toFixed(0)} tok/s · carga ${(j.load_duration / ns).toFixed(1)}s ${j.load_duration / ns > 1 ? '(veio do SSD)' : '(já estava na RAM)'} · total ${(j.total_duration / ns).toFixed(1)}s`;
+    refreshStatus();
+  } catch (e) { out.innerHTML = `<span style="color:var(--red)">✗ ${escHtml(String(e.message || e)).slice(0, 200)}</span>`; }
+}
+
+// ══ DICAS ═════════════════════════════════════════════════════
+const TIPS = [
+  ['Primeira resposta lenta?', 'É o modelo sendo lido do SSD para a RAM (Gemma ~10 GB, LFM ~5 GB). Depois disso fica na memória pelo tempo do <b>keep-alive</b>. Use <b>⚡ Carregar</b> antes de começar.'],
+  ['Trocar de modelo', 'Com 16 GB, só um modelo fica na RAM por vez: trocar descarrega o outro. A conversa continua; o novo modelo lê o histórico inteiro.'],
+  ['Pergunta simples? Desligue o raciocínio', 'No Gemma4, desligar <b>Thinking</b> corta muito o tempo de resposta. Deixe ligado para matemática, lógica e código.'],
+  ['LFM2.5 para velocidade', 'O LFM2.5 é um MoE: só ~1B de parâmetros trabalham por token. É o mais rápido para resumos, extração, reescrita e respostas curtas.'],
+  ['Gemma4 enxerga imagens', 'Com o Gemma4 selecionado, use 📎, cole (⌘V) ou arraste uma imagem: prints, fotos de circuitos, gráficos, documentos.'],
+  ['Mac ficou lento?', 'Veja a barra de RAM. Se ficar vermelha ou aparecer swap, clique <b>🧹 Liberar memória</b> ou reduza o <b>Contexto</b>. <b>🧽 Limpar cache</b> ajuda após trocar de modelo.'],
+  ['Não desconecte o SSD com o Ollama ligado', 'Os modelos são lidos direto do disco. Antes de tirar o cabo use <b>⏏ Encerrar e ejetar SSD</b> no Painel.'],
+  ['Conversas longas', 'Acompanhe “Contexto usado” na barra lateral. Acima de 80% o modelo começa a esquecer o início: exporte (⌘E) e limpe (⌘K), ou aumente <code>num_ctx</code>.'],
+  ['Resposta cortada no meio', 'Aumente <b>Max tokens</b>. O raciocínio (thinking) também conta nesse limite.'],
+  ['Presets', '<b>Preciso</b> para código e fatos, <b>Padrão</b> = valores recomendados pelo fabricante, <b>Criativo</b> para brainstorm e textos.'],
+  ['Porta USB', 'Use uma porta USB-C/Thunderbolt direto no Mac (sem hub). Isso reduz o tempo de carga do modelo; a velocidade de resposta depois não muda.'],
+  ['Usar em outros apps', 'Qualquer app compatível com Ollama pode usar <code>http://127.0.0.1:11434</code> enquanto o servidor estiver ativo (VS Code, Obsidian, scripts Python).'],
+  ['Terminal', '<code>scripts/dlab.sh status</code>, <code>start</code>, <code>stop</code>, <code>unload</code>, <code>warm gemma4:e4b</code>, <code>eject</code>. Tudo que os botões fazem.'],
+  ['Atalhos', '<code>Enter</code> envia · <code>Esc</code> para · <code>⌘K</code> limpa · <code>⌘E</code> exporta · <code>⌘P</code> abre este painel.'],
+  ['Memória da sessão', 'Depois de cada resposta, o modelo anota os fatos importantes (🧠) na pasta <code>memoria/</code> do SSD. Eles valem para os dois modelos e somem ao limpar a conversa ou encerrar tudo. Use <code>/lembrar …</code> para anotar na mão.'],
+  ['System prompt', 'Modelos pequenos respondem melhor com instruções curtas e diretas. Diga o formato que você quer (lista, tabela, código).']
+];
+let tipIdx = Math.floor(Math.random() * TIPS.length);
+function nextTip(id) {
+  const el = document.getElementById(id); if (!el) return;
+  const [t, d] = TIPS[tipIdx++ % TIPS.length];
+  el.innerHTML = `<span>💡</span><div><b>${t}.</b> ${d}</div>`;
+}
+function renderTips() {
+  document.getElementById('tips-list').innerHTML = TIPS.map(([t, d]) => `<div class="tip-card"><b>💡 ${t}</b>${d}</div>`).join('');
+}
+
+// ══ IMAGENS (modelos com visão) ═══════════════════════════════
+function renderThumbs() {
+  const box = document.getElementById('thumbs');
+  box.classList.toggle('show', pendingImgs.length > 0);
+  box.innerHTML = pendingImgs.map((b, i) => `<div class="thumb"><img src="data:image/*;base64,${b}"><button onclick="pendingImgs.splice(${i},1);renderThumbs()">×</button></div>`).join('');
+}
+// Reduz para no máx. 1536px (o modelo não precisa de mais e o envio fica leve)
+function addImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  if (!document.getElementById('attach-btn').classList.contains('show')) { showToast('Este modelo não entende imagens — use o Gemma4'); return; }
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const k = Math.min(1, 1536 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    pendingImgs.push(c.toDataURL('image/jpeg', 0.9).split(',')[1]);
+    URL.revokeObjectURL(url); renderThumbs();
+  };
+  img.src = url;
+}
+document.getElementById('file-in').addEventListener('change', e => { [...e.target.files].forEach(addImageFile); e.target.value = ''; });
+promptEl.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
+  if (files.length) { e.preventDefault(); files.forEach(addImageFile); }
+});
+const iw = document.getElementById('input-wrapper');
+['dragenter', 'dragover'].forEach(ev => iw.addEventListener(ev, e => { e.preventDefault(); iw.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => iw.addEventListener(ev, e => { e.preventDefault(); iw.classList.remove('drag'); }));
+iw.addEventListener('drop', e => [...(e.dataTransfer?.files || [])].forEach(addImageFile));
+
+// ══ MEMÓRIA DA SESSÃO ═════════════════════════════════════════
+// O histórico já vai inteiro a cada pergunta; a memória guarda os fatos-chave
+// para não se perderem quando a conversa passa do limite de contexto ou quando
+// o modelo é trocado. Fica no SSD (memoria/sessao.json) via painel.py.
+function buildSystem() {
+  let s = systemPrompt +
+    '\n\nContexto: você está numa conversa contínua e recebe o histórico completo das mensagens anteriores desta conversa, ' +
+    'então lembra do que já foi dito e deve usar isso. Não diga que não tem memória desta conversa.';
+  if (memFacts.length) {
+    s += '\n\nMEMÓRIA DA SESSÃO (fatos anotados desta conversa, podem ter vindo de outro modelo; use quando for relevante):\n' +
+         memFacts.map(f => '- ' + f.texto).join('\n');
+  }
+  return s;
+}
+
+async function memApi(body) {
+  if (!ctlOnline) return null;
+  try {
+    const r = await fetch('/api/mem', body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DLab': '1' }, body: JSON.stringify(body) } : {});
+    return await r.json();
+  } catch { return null; }
+}
+async function memLoad() { const j = await memApi(); if (j) { memFacts = j.fatos || []; memRender(); } }
+async function memAdd(fatos, origem = 'auto') {
+  const j = await memApi({ op: 'add', fatos, origem, modelo: currentModel });
+  if (j?.ok) { memFacts = j.fatos; memRender(); }
+  return j;
+}
+async function memDel(id) { const j = await memApi({ op: 'del', id }); if (j?.ok) { memFacts = j.fatos; memRender(); } }
+async function memClear(silent) {
+  const j = await memApi({ op: 'clear' });
+  memFacts = []; memRender();
+  if (!silent && j) showToast('Memória da sessão apagada');
+}
+function memRender() {
+  const box = document.getElementById('mem-list');
+  document.getElementById('mem-count').textContent = memFacts.length ? `(${memFacts.length})` : '';
+  box.innerHTML = memFacts.length
+    ? memFacts.slice().reverse().map(f => `<div class="mem-item ${f.origem === 'manual' ? 'manual' : ''}" title="${escHtml(f.modelo || '')}"><span>${escHtml(f.texto)}</span><button onclick="memDel('${f.id}')" title="Esquecer">×</button></div>`).join('')
+    : `<div class="mem-empty">${ctlOnline ? 'Vazia. Os fatos aparecem aqui conforme a conversa.' : 'Indisponível (painel offline).'}</div>`;
+}
+document.getElementById('mem-inp').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(); if (!v) return;
+  e.target.value = '';
+  const r = await memAdd([v], 'manual');
+  showToast(r?.added?.length ? '🧠 Anotado' : 'Já estava na memória');
+});
+
+// Pede ao próprio modelo (sem raciocínio, saída JSON) os fatos novos da última troca
+async function memExtract(userText, answer, msgEl) {
+  if (!ctlOnline) return;
+  const meta = msgEl?.querySelector('.msg-meta');
+  const tag = document.createElement('span');
+  tag.className = 'mem-tag'; tag.textContent = '· 🧠 anotando…';
+  meta?.insertBefore(tag, meta.querySelector('.regen-btn'));
+  memCtrl = new AbortController();
+  const cut = (t, n) => t.length > n ? t.slice(0, n) + '…' : t;
+  const payload = {
+    model: currentModel, stream: false,
+    format: { type: 'object', properties: { fatos: { type: 'array', items: { type: 'string' } } }, required: ['fatos'] },
+    options: { temperature: 0, num_predict: 300, num_ctx: 4096 },
+    messages: [
+      { role: 'system', content: 'Você mantém a memória de uma conversa. Responda apenas com JSON no formato {"fatos": [...]}.' },
+      { role: 'user', content:
+        'MEMÓRIA ATUAL:\n' + (memFacts.length ? memFacts.map(f => '- ' + f.texto).join('\n') : '(vazia)') +
+        '\n\nÚLTIMA TROCA:\nUSUÁRIO: ' + cut(userText, 1500) + '\nASSISTENTE: ' + cut(answer, 1500) +
+        '\n\nListe apenas fatos NOVOS que valha lembrar no resto da conversa: dados do usuário (nome, preferências, projetos, equipamentos, objetivos), ' +
+        'decisões tomadas, valores ou números combinados e o assunto em andamento. Frases curtas em português, na terceira pessoa ("O usuário..."). ' +
+        'Não repita o que já está na memória e ignore conhecimento geral ou explicações do assistente. Se não houver nada novo, retorne {"fatos": []}.' }
+    ]
+  };
+  if (!noThinkModels.has(currentModel)) payload.think = false;
+  try {
+    const r = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: memCtrl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    let txt = (j.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    const m = txt.match(/\{[\s\S]*\}/);
+    const fatos = m ? (JSON.parse(m[0]).fatos || []).filter(x => typeof x === 'string').slice(0, 6) : [];
+    const res = fatos.length ? await memAdd(fatos, 'auto') : null;
+    const n = res?.added?.length || 0;
+    tag.textContent = n ? `· 🧠 +${n} na memória` : '· 🧠 nada novo';
+    if (!n) setTimeout(() => tag.remove(), 2500);
+  } catch (e) {
+    tag.remove();
+  } finally { memCtrl = null; }
+}
+
+// ── INIT ──────────────────────────────────────────
+(async () => {
+  restoreState();
+  applyModelUI(currentModel);
+  updateStats();
+  promptEl.focus();
+  await refreshStatus();
+  memLoad();
+  fetchModels();
+  loadCaps(currentModel);
+  setInterval(refreshStatus, 4000);
+})();
+</script>
+</body>
+</html>

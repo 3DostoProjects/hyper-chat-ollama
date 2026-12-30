@@ -1,0 +1,12 @@
+# gerado pelo instalador e pelo uso
+bin/
+models/
+logs/
+run/
+memoria/
+painel/vendor/
+painel/icon.png
+*.app/
+config.env.padrao
+__pycache__/
+.DS_Store
